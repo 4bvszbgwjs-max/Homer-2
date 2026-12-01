@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Notifications;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+final class NotificationRecords
+{
+    public function updateMessage(int $id, array $input): array
+    {
+        MessageIntake::validateMetadata($input);
+        $query = Resource::Message->query()->where('id', $id);
+
+        try {
+            return DB::transaction(function () use ($query, $input, $id): array {
+                $current = (clone $query)->lockForUpdate()->first() ?? abort(404);
+                $rules = MessageIntake::rules();
+                $rules['eventId'] = 'sometimes|required|string|max:200';
+                if (($input['scenario_id'] ?? null) === $current->scenario_id) {
+                    $rules['scenario_id'] = 'nullable|uuid';
+                }
+                $data = Validator::make($input, $rules)->validate();
+                foreach (['metadata', 'channels', 'tags'] as $field) {
+                    if (array_key_exists($field, $data)) {
+                        $data[$field] = json_encode($data[$field], JSON_THROW_ON_ERROR);
+                    }
+                }
+                if (array_key_exists('subject', $data) && $data['subject'] === null) {
+                    $data['subject'] = '';
+                }
+                if ($data['isDeleted'] ?? false) {
+                    $this->lockIdleSendingsForMessages(Resource::Sending->query()->where('message', $id));
+                }
+                (clone $query)->update([...$data, 'updatedAt' => now()]);
+
+                return Resource::Message->serialize($query->first());
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            $field = str_contains($exception->errorInfo[2] ?? '', 'messages_eventid_unique') ? 'eventId' : 'uuid';
+            throw ValidationException::withMessages([$field => 'This value is already in use.']);
+        }
+    }
+
+    public function saveSending(array $input, ?int $id = null, bool $replace = false): array
+    {
+        $required = $id === null || $replace ? 'required' : 'sometimes|required';
+        $data = Validator::make($input, [
+            'uuid' => 'string|max:200',
+            'expire' => 'sometimes|required|date',
+            'mustBeSend' => 'sometimes|required|date',
+            'subject' => 'string|max:200',
+            'content' => [...explode('|', $required), 'string', new MaxContentBytes],
+            'destination' => 'string|max:200',
+            'channel' => "$required|string|max:50|exists:channels,code",
+            'message' => 'nullable|integer|exists:messages,id',
+            'status' => 'integer|between:0,8',
+            'isDeleted' => 'boolean',
+        ])->validate();
+
+        return DB::transaction(function () use ($data, $id): array {
+            $now = now();
+            if ($id === null) {
+                $parent = isset($data['message']) ? (int) $data['message'] : null;
+                if ($parent !== null) {
+                    $this->lockMessages([$parent], $parent);
+                }
+                $id = Resource::Sending->query()->insertGetId($data + [
+                    'uuid' => '',
+                    'expire' => $now->copy()->addDay(),
+                    'mustBeSend' => $now,
+                    'createdAt' => $now,
+                    'updatedAt' => $now,
+                ]);
+                if ($parent !== null && ! ($data['isDeleted'] ?? false)) {
+                    DeliverSendings::refreshMessages([$parent]);
+                }
+            } else {
+                $query = Resource::Sending->query()->where('id', $id);
+                $affectsStatus = array_intersect_key($data, array_flip(['message', 'isDeleted', 'status'])) !== [];
+                if ($affectsStatus) {
+                    $previous = (clone $query)->first(['message']) ?? abort(404);
+                    $nextParent = array_key_exists('message', $data) ? $data['message'] : $previous->message;
+                    $nextParent = $nextParent === null ? null : (int) $nextParent;
+                    // Follow the same parent-before-sending lock order as delivery, callbacks and deletion.
+                    $parentIds = array_filter([$previous->message, $nextParent], static fn ($parent) => $parent !== null);
+                    $parents = $this->lockMessages($parentIds, $nextParent);
+                }
+                $row = (clone $query)->lockForUpdate()->first() ?? abort(404);
+                abort_if($row->claimedAt !== null, 409);
+                if ($affectsStatus) {
+                    // The sending may have been reassigned while waiting for the parent locks.
+                    abort_if($row->message !== $previous->message, 409);
+                }
+                $query->update([...$data, 'updatedAt' => $now]);
+                if ($affectsStatus && ($nextParent !== $row->message
+                    || (array_key_exists('isDeleted', $data) && (bool) $data['isDeleted'] !== $row->isDeleted)
+                    || (isset($data['status']) && (int) $data['status'] !== $row->status))) {
+                    DeliverSendings::refreshMessages($parents->all());
+                }
+            }
+
+            return Resource::Sending->serialize(Resource::Sending->query()->where('id', $id)->first());
+        }, 3);
+    }
+
+    public function delete(Resource $resource, int $id): void
+    {
+        $query = $resource->query()->where('id', $id);
+        if ($resource === Resource::Sending) {
+            $this->deleteSendings($query, mustExist: true);
+
+            return;
+        }
+
+        DB::transaction(function () use ($resource, $query, $id): void {
+            abort_if((clone $query)->lockForUpdate()->first() === null, 404);
+            if ($resource === Resource::Message) {
+                // A hard delete detaches sendings through the nullOnDelete foreign key, and the
+                // delivery worker would still send the orphaned copies. Cancel idle sendings
+                // instead, so hard delete behaves like the soft-delete path.
+                $sendings = Resource::Sending->query()->where('message', $id);
+                $this->lockIdleSendingsForMessages($sendings);
+                Resource::Sending->query()->where('message', $id)->delete();
+            }
+            $query->delete();
+        }, 3);
+    }
+
+    public function deleteSendings(Builder $sendings, bool $mustExist = false): void
+    {
+        DB::transaction(function () use ($sendings, $mustExist): void {
+            // Lock parents before sendings, in the same order as callbacks and delivery.
+            $parentIds = (clone $sendings)->whereNotNull('message')->distinct()->pluck('message');
+            $lockedParents = $this->lockMessages($parentIds->all())->flip();
+            $locked = $this->lockIdleSendings($sendings);
+            abort_if($mustExist && $locked->isEmpty(), 404);
+            abort_if($locked->contains(
+                fn (object $sending) => $sending->message !== null && ! $lockedParents->has($sending->message),
+            ), 409);
+            Resource::Sending->query()->whereIntegerInRaw('id', $locked->pluck('id'))->delete();
+
+            DeliverSendings::refreshMessages($locked->pluck('message')->filter()->unique()->values()->all());
+        }, 3);
+    }
+
+    public function lockIdleSendings(Builder $query): Collection
+    {
+        $sendings = (clone $query)->orderBy('id')->lockForUpdate()->get(['id', 'uuid', 'channel', 'message', 'status', 'claimedAt']);
+        abort_if($sendings->contains(fn (object $sending) => $sending->claimedAt !== null), 409);
+
+        return $sendings;
+    }
+
+    public function lockIdleSendingsForMessages(Builder $query): void
+    {
+        $locked = (clone $query)->select('claimedAt')->orderBy('id')->lockForUpdate();
+        // Aggregate above the lock so all matching sendings are locked without materializing them in PHP.
+        $claimed = DB::query()->fromSub($locked, 'locked_sendings')
+            ->selectRaw('count(*) filter (where "claimedAt" is not null) as claimed')->first()->claimed;
+        abort_if($claimed > 0, 409);
+    }
+
+    private function lockMessages(array $ids, ?int $requiredId = null): Collection
+    {
+        $parents = Resource::Message->query()->whereIntegerInRaw('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
+        if ($requiredId !== null && ! $parents->containsStrict($requiredId)) {
+            throw ValidationException::withMessages(['message' => 'The selected message is invalid.']);
+        }
+
+        return $parents;
+    }
+}

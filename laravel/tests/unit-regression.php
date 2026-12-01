@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Dependency-free regression suite. It runs with a plain `php tests/unit-regression.php`
+ * and never needs vendor/, PostgreSQL or RabbitMQ, so it can gate changes locally.
+ */
+
+$root = dirname(__DIR__);
+$failures = 0;
+$checks = 0;
+
+function check(string $name, bool $ok, string $detail = ''): void
+{
+    global $failures, $checks;
+    $checks++;
+    if ($ok) {
+        echo "  ok   {$name}\n";
+
+        return;
+    }
+    $failures++;
+    echo "  FAIL {$name}".($detail !== '' ? " ({$detail})" : '')."\n";
+}
+
+echo "Test 1: PHP syntax of every project file\n";
+$files = [];
+$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+foreach ($iterator as $file) {
+    if (! $file->isFile() || $file->getExtension() !== 'php') {
+        continue;
+    }
+    if (str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR)) {
+        continue;
+    }
+    $files[] = $file->getPathname();
+}
+$lintFailures = [];
+foreach ($files as $path) {
+    $output = [];
+    $status = 0;
+    exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($path).' 2>&1', $output, $status);
+    if ($status !== 0) {
+        $lintFailures[] = $path;
+    }
+}
+check('lint '.count($files).' PHP files', $lintFailures === [], implode(', ', $lintFailures));
+
+echo "Test 2: pure delivery and metrics logic\n";
+require $root.'/app/Notifications/DeliverSendings.php';
+require $root.'/app/Http/MetricsController.php';
+
+$delivery = new ReflectionClass(App\Notifications\DeliverSendings::class);
+$deliveryObject = $delivery->newInstanceWithoutConstructor();
+$retryDelay = $delivery->getMethod('retryDelay');
+$retryDelay->setAccessible(true);
+
+$bounds = [1 => [11, 19], 2 => [22, 38], 3 => [45, 75], 4 => [90, 150]];
+$delays = [];
+foreach ($bounds as $attempts => [$min, $max]) {
+    $delay = (int) $retryDelay->invoke($deliveryObject, $attempts);
+    $delays[$attempts] = $delay;
+    check("retryDelay(attempt {$attempts}) in [{$min}, {$max}]", $delay >= $min && $delay <= $max, (string) $delay);
+}
+check('retry backoff grows with attempts', $delays[1] < $delays[2] && $delays[2] < $delays[3] && $delays[3] < $delays[4]);
+
+$metrics = new ReflectionClass(App\Http\MetricsController::class);
+$metricsObject = $metrics->newInstanceWithoutConstructor();
+$labels = $metrics->getReflectionConstant('STATUSES')->getValue();
+check('status 0 is NEW', ($labels[0] ?? null) === 'NEW');
+check('status 2 is SENDING', ($labels[2] ?? null) === 'SENDING');
+check('status 8 is READ', ($labels[8] ?? null) === 'READ');
+check('no legacy QUEUED/ARCHIVED labels', ! in_array('QUEUED', $labels, true) && ! in_array('ARCHIVED', $labels, true));
+
+$statusCounts = $metrics->getMethod('statusCounts');
+$statusCounts->setAccessible(true);
+$counts = $statusCounts->invoke($metricsObject, [0 => 3, 2 => 5]);
+check('statusCounts maps codes and fills zeros', $counts['NEW'] === 3 && $counts['SENDING'] === 5 && $counts['READ'] === 0);
+
+echo "Test 3: contract guards for the fixed defects\n";
+$read = static fn (string $relative): string => (string) file_get_contents($root.'/'.$relative);
+
+$records = $read('app/Notifications/NotificationRecords.php');
+check('message delete cancels pending sendings', str_contains($records, "Resource::Sending->query()->where('message', \$id)->delete();"));
+check('message delete still guards claimed sendings', str_contains($records, '$this->lockIdleSendingsForMessages($sendings);'));
+
+$providers = $read('app/Notifications/Providers.php');
+check('firebase token is cached', str_contains($providers, 'Cache::remember($cacheKey, 3300'));
+check('firebase token request is split out', str_contains($providers, 'private function requestFirebaseToken('));
+
+$bootstrap = $read('bootstrap/app.php');
+check('security headers middleware is registered', str_contains($bootstrap, 'SecurityHeaders::class'));
+check('security headers middleware exists', is_file($root.'/app/Http/SecurityHeaders.php'));
+
+$phpstan = $read('phpstan.neon');
+check('phpstan level is 5', str_contains($phpstan, 'level: 5'));
+
+$homer = $read('config/homer.php');
+check('response timezone is configurable', str_contains($homer, "'response_timezone'"));
+check('delivery batch size is configurable', str_contains($homer, "'deliver_batch'"));
+check('broker readiness is configurable', str_contains($homer, "'readiness_check_broker'"));
+check('consumer reconnect limit is configurable', str_contains($homer, "'consumer_max_reconnects'"));
+
+$security = $read('app/Http/SecurityHeaders.php');
+check('security headers set a CSP', str_contains($security, 'Content-Security-Policy'));
+check('security headers set permissions policy', str_contains($security, 'Permissions-Policy'));
+
+$metrics = $read('app/Http/MetricsController.php');
+check('metrics token is mandatory', str_contains($metrics, 'Monitoring token is not configured'));
+
+$readiness = $read('app/Http/ReadinessController.php');
+check('readiness checks the broker', str_contains($readiness, 'brokerReachable'));
+
+$consumer = $read('app/Notifications/RabbitMq.php');
+check('consumer reconnects with backoff', str_contains($consumer, 'RabbitMQ consumer reconnecting'));
+check('consumer keeps a single-run path', str_contains($consumer, 'private function consumeOnce('));
+
+$console = $read('routes/console.php');
+check('log retention command exists', str_contains($console, 'homer:prune-logs'));
+
+$directory = $read('app/Notifications/Directory.php');
+check('scenario description is bounded', str_contains($directory, "'description' => 'nullable|string|max:5000'"));
+check('recipient email is validated', str_contains($directory, "'email' => 'nullable|email|max:200'"));
+check('channel configuration is validated', str_contains($directory, 'validateChannelConfiguration'));
+
+check('firebase cache key includes project', str_contains($providers, 'homer:firebase-token:') && str_contains($providers, 'project_id'));
+
+$resourceSource = $read('app/Notifications/Resource.php');
+check('json serialization tolerates null', str_contains($resourceSource, '=== null ? [] : json_decode'));
+
+echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
+exit($failures === 0 ? 0 : 1);

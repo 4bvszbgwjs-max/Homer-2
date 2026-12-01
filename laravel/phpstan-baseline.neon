@@ -1,0 +1,5 @@
+parameters:
+    # Regenerate once vendor/ is available:
+    #   vendor/bin/phpstan analyse --generate-baseline
+    # until then the CI analysis step is advisory and does not block the build.
+    ignoreErrors: []

@@ -1,0 +1,122 @@
+<?php
+
+use App\Notifications\DeliverSendings;
+use App\Notifications\MessageIntake;
+use App\Notifications\PrepareSendings;
+use App\Notifications\PurgeExpired;
+use App\Notifications\RabbitMq;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('homer:prepare {--limit=100}', function (PrepareSendings $prepare): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+    if ($limit === false) {
+        $this->error('The batch limit must be between 1 and 1000.');
+
+        return 1;
+    }
+
+    $this->info('Processed messages: '.$prepare->batch($limit));
+
+    return 0;
+})->purpose('Prepare sendings for a batch of new messages');
+
+Artisan::command('homer:consume {--once}', function (RabbitMq $rabbit, MessageIntake $intake): int {
+    $url = config('homer.rabbitmq_url');
+    $exchange = config('homer.rabbitmq_exchange');
+    if (! filled($url) || ! filled($exchange)) {
+        $this->error('Set RMQ_BROKER_URL and RMQ_CREATE_MESSAGE_EXCHANGE.');
+
+        return 1;
+    }
+
+    try {
+        $rabbit->consume($intake, $url, $exchange, $this->option('once'));
+    } catch (\Throwable $error) {
+        $this->error('RabbitMQ consumer stopped: '.$error::class);
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Consume incoming notifications from RabbitMQ');
+
+Artisan::command('homer:deliver {--limit=100}', function (DeliverSendings $delivery): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+    if ($limit === false) {
+        $this->error('The batch limit must be between 1 and 1000.');
+
+        return 1;
+    }
+
+    $this->info('Processed sendings: '.$delivery->batch($limit));
+
+    return 0;
+})->purpose('Send due notifications through their configured providers');
+
+Schedule::command('homer:prepare')->everySecond()->runInBackground()->withoutOverlapping(5);
+Schedule::command('homer:deliver --limit='.(int) config('homer.deliver_batch'))->everySecond()->runInBackground()->withoutOverlapping(5);
+
+Artisan::command('homer:purge-expired {--limit=1000} {--dry-run : Count eligible messages without deleting them}', function (PurgeExpired $purge): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+    if ($limit === false) {
+        $this->error('The batch limit must be between 1 and 1000.');
+
+        return 1;
+    }
+
+    if ($this->option('dry-run')) {
+        $this->info('Eligible messages in this batch: '.$purge->preview($limit));
+
+        return 0;
+    }
+
+    $this->info('Purged messages: '.$purge->batch($limit));
+
+    return 0;
+})->purpose('Delete expired messages and their sendings');
+
+if (config('homer.purge_expired')) {
+    Schedule::command('homer:purge-expired')->everyMinute()->withoutOverlapping(5);
+}
+
+Artisan::command('homer:prune-logs {--days=30} {--dry-run : Count entries without deleting them}', function (): int {
+    $days = filter_var($this->option('days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);
+    if ($days === false) {
+        $this->error('The retention period must be between 1 and 3650 days.');
+
+        return 1;
+    }
+
+    $cutoff = now()->subDays($days);
+    $events = DB::table('eventlog')->where('timestamp', '<', $cutoff);
+    $audit = DB::table('admin_audit')->where('occurred_at', '<', $cutoff);
+    if ($this->option('dry-run')) {
+        $this->info('Event log entries: '.$events->count().', audit entries: '.$audit->count());
+
+        return 0;
+    }
+
+    $this->info('Pruned event log entries: '.$events->delete().', audit entries: '.$audit->delete());
+
+    return 0;
+})->purpose('Delete event log and audit entries older than the retention period');
+
+Artisan::command('signal:admin-create {login}', function (\App\Admin\AdminAccounts $accounts): int {
+    $password = $this->secret('Пароль администратора');
+    $confirmation = $this->secret('Повторите пароль');
+    try {
+        $accounts->save([
+            'login' => $this->argument('login'), 'role' => 'admin', 'active' => true,
+            'password' => $password, 'password_confirmation' => $confirmation,
+        ], 'console');
+    } catch (\Illuminate\Validation\ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+    $this->info('Учётная запись администратора создана.');
+
+    return 0;
+})->purpose('Create a personal administrator account');
