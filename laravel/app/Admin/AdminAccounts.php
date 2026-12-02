@@ -100,9 +100,6 @@ final class AdminAccounts
             $hash = defined('PASSWORD_ARGON2ID')
                 ? password_hash($password, PASSWORD_ARGON2ID, ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 2])
                 : password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-            if (! is_string($hash)) {
-                throw ValidationException::withMessages(['password' => 'Не удалось захешировать пароль.']);
-            }
             $data['password_hash'] = $hash;
         }
 

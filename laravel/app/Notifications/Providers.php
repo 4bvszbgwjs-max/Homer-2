@@ -96,13 +96,13 @@ final class Providers
         $stream = $transport->getStream();
         if ($stream instanceof SocketStream) {
             $stream->setTimeout(10);
+            $stream->setStreamOptions(['ssl' => [
+                'peer_name' => $host,
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+                'SNI_enabled' => true,
+            ]]);
         }
-        $stream->setStreamOptions(['ssl' => [
-            'peer_name' => $host,
-            'verify_peer' => true,
-            'verify_peer_name' => true,
-            'SNI_enabled' => true,
-        ]]);
         if (! empty($config['user'])) {
             $transport->setUsername($config['user']);
             $transport->setPassword($this->required($config, 'password'));

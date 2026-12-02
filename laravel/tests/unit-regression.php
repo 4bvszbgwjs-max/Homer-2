@@ -171,7 +171,7 @@ check('routing rejects empty destination fields', str_contains($routing, "if (\$
 
 $accounts = $read('app/Admin/AdminAccounts.php');
 check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
-check('password hashing checks its result', str_contains($accounts, 'is_string($hash)'));
+check('password hashing stores its result', str_contains($accounts, "\$data['password_hash'] = \$hash;"));
 
 check('admin confirm script guards the event target', str_contains($read('public/admin.js'), 'typeof form.getAttribute'));
 

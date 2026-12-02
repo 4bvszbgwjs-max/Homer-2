@@ -131,7 +131,7 @@ final class PrepareSendings
                 $prepared[] = [
                     'id' => $message->id,
                     'channels' => $channels,
-                    'scenario_id' => $scenario?->uuid ?? $explicitScenario,
+                    'scenario_id' => $explicitScenario ?? $scenario->uuid ?? null,
                     'type' => $scenario ? $scenario->messageType : $message->type,
                 ];
             }

@@ -194,7 +194,7 @@ final class Directory
         // a channel may be created empty and configured later from the admin UI.
         $rules = match ($sender) {
             'notices', 'smsIdgtl' => [
-                'url' => 'nullable|url|max:500',
+                'url' => 'nullable|string|max:500',
                 'token' => 'nullable|string|max:500',
             ],
             'builtinEmail' => [
@@ -204,13 +204,13 @@ final class Directory
                 'password' => 'nullable|string|max:500',
             ],
             'emailRetailRocket' => [
-                'url' => 'nullable|url|max:500',
+                'url' => 'nullable|string|max:500',
                 'apikey' => 'nullable|string|max:500',
                 'apiKeyValue' => 'nullable|string|max:500',
             ],
             'telegram' => ['token' => 'nullable|string|max:500'],
             'pushFirebase' => [
-                'url' => 'nullable|url|max:500',
+                'url' => 'nullable|string|max:500',
                 'serviceAccount' => 'nullable|array',
                 'serviceAccount.project_id' => 'nullable|string|max:255',
                 'serviceAccount.client_email' => 'nullable|email|max:255',
