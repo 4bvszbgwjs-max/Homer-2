@@ -157,6 +157,9 @@ check('HSTS is sent for secure requests', str_contains($read('app/Http/SecurityH
 check('backups are verified and checksummed', str_contains($read('scripts/backup-postgres.sh'), 'pg_restore --list'));
 check('API mutations are audited', str_contains($read('app/Http/AuditApiMutation.php'), 'AdminAccounts::audit'));
 check('admin exports are audited', str_contains($read('app/Http/AdminController.php'), "AdminAccounts::audit(\$actor->login ?? 'admin', 'export'"));
+check('trusted proxies are configured at request time', str_contains($read('bootstrap/app.php'), 'TrustedProxies::class')
+    && ! str_contains($read('bootstrap/app.php'), "config('trustedproxy.proxies')"));
+check('trusted proxy config exists', file_exists($root.'/config/trustedproxy.php'));
 
 $compose = $read('compose.yaml');
 check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));

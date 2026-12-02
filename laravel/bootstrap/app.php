@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\TrustedProxies;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,13 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
     )
     ->withMiddleware(function (\Illuminate\Foundation\Configuration\Middleware $middleware): void {
+        $middleware->prepend(TrustedProxies::class);
         $middleware->api(append: [
             'throttle:signal-api',
             \App\Http\ApiAccess::class,
             \App\Http\AuditApiMutation::class,
         ]);
         $middleware->web(append: [\App\Http\SecurityHeaders::class]);
-        $middleware->trustProxies(at: config('trustedproxy.proxies'), headers: Request::HEADER_X_FORWARDED_FOR);
         $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/*')]);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
     })
