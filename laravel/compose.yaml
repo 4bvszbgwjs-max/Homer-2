@@ -35,6 +35,13 @@ x-homer: &homer
     HOMER_PROVIDER_SMTP_RELAYS: ${HOMER_PROVIDER_SMTP_RELAYS:-}
     HOMER_PROVIDER_AMQP_BROKERS: ${HOMER_PROVIDER_AMQP_BROKERS:-}
     HOMER_PROVIDER_AMQP_ALLOW_INTAKE_BROKER: ${HOMER_PROVIDER_AMQP_ALLOW_INTAKE_BROKER:-false}
+    HOMER_RESPONSE_TIMEZONE: ${HOMER_RESPONSE_TIMEZONE:-Europe/Moscow}
+    HOMER_DELIVER_BATCH: ${HOMER_DELIVER_BATCH:-10}
+    HOMER_READINESS_CHECK_BROKER: ${HOMER_READINESS_CHECK_BROKER:-true}
+    HOMER_CONSUMER_MAX_RECONNECTS: ${HOMER_CONSUMER_MAX_RECONNECTS:-0}
+    SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+    SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
+    SESSION_HTTP_ONLY: ${SESSION_HTTP_ONLY:-true}
 
 services:
   postgres:
@@ -89,6 +96,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/ready"]
       interval: 5s

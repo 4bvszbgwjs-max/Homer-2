@@ -131,6 +131,9 @@ final class Directory
             $data['messageType'] = $type;
             foreach (['channelsFirstOf', 'channelsEveryOf'] as $field) {
                 $data[$field] ??= isset($current->$field) ? json_decode($current->$field, true, flags: JSON_THROW_ON_ERROR) : [];
+                if (! is_array($data[$field])) {
+                    $data[$field] = [];
+                }
                 foreach ($data[$field] as &$rule) {
                     $rule['fieldsConditions'] = (object) ($rule['fieldsConditions'] ?? []);
                 }

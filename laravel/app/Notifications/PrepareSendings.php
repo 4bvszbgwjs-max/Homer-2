@@ -74,6 +74,7 @@ final class PrepareSendings
 
             $sendings = [];
             $prepared = [];
+            $events = [];
             foreach ($active as $message) {
                 $recipient = $recipients->get($message->recipientId);
                 $explicitScenario = $message->scenario_id;
@@ -84,6 +85,7 @@ final class PrepareSendings
                 $channels = $scenario === null && $explicitScenario === null
                     ? $requestedChannels[$message->id]
                     : array_map('strval', array_keys($rules));
+                $created = 0;
                 foreach (array_unique($channels) as $code) {
                     $sender = $available->get($code);
                     if ($sender === null) {
@@ -107,10 +109,21 @@ final class PrepareSendings
                         'createdAt' => $now,
                         'updatedAt' => $now,
                     ];
+                    $created++;
                     if (count($sendings) === 500) {
                         Resource::Sending->query()->insert($sendings);
                         $sendings = [];
                     }
+                }
+
+                if ($created === 0) {
+                    $events[] = [
+                        'initiator' => 'homer:prepare',
+                        'timestamp' => $now,
+                        'level' => 40,
+                        'event' => $this->missingReason($explicitScenario, $scenario, $channels),
+                        'tracing' => 'message_id='.$message->id,
+                    ];
                 }
 
                 $prepared[] = [
@@ -142,7 +155,30 @@ final class PrepareSendings
                     SQL, [$now, json_encode($chunk, JSON_THROW_ON_ERROR)]);
             }
 
+            if ($events !== []) {
+                Resource::EventLog->query()->insert($events);
+            }
+
             return $messages->count();
         }, 3);
+    }
+
+    /**
+     * Explain why a prepared message produced no sendings instead of letting it turn
+     * into a silent "not sent" status.
+     */
+    private function missingReason(?string $explicitScenario, ?object $scenario, array $channels): string
+    {
+        if ($explicitScenario !== null && $scenario === null) {
+            return 'scenario_missing';
+        }
+        if ($scenario !== null) {
+            return 'scenario_no_channels';
+        }
+        if ($channels === []) {
+            return 'no_channels';
+        }
+
+        return 'channel_unavailable';
     }
 }

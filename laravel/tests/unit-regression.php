@@ -129,5 +129,22 @@ check('firebase cache key includes project', str_contains($providers, 'homer:fir
 $resourceSource = $read('app/Notifications/Resource.php');
 check('json serialization tolerates null', str_contains($resourceSource, '=== null ? [] : json_decode'));
 
+$prepare = $read('app/Notifications/PrepareSendings.php');
+check('missing scenario is reported', str_contains($prepare, "'scenario_missing'"));
+check('prepare explains empty preparation', str_contains($prepare, 'missingReason'));
+
+$compose = $read('compose.yaml');
+check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));
+check('compose forwards broker readiness', str_contains($compose, 'HOMER_READINESS_CHECK_BROKER'));
+check('compose forwards session flags', str_contains($compose, 'SESSION_SECURE_COOKIE'));
+
+$indexes = $read('database/migrations/2026_01_14_000000_index_admin_search_and_retention.php');
+check('search indexes use trigram', str_contains($indexes, 'gin_trgm_ops'));
+check('audit retention index exists', str_contains($indexes, 'admin_audit_occurred_at_idx'));
+check('claim partial index exists', str_contains($indexes, 'sendings_claim_idx'));
+
+$routing = $read('app/Notifications/ScenarioRouting.php');
+check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive'] ?? false"));
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);
