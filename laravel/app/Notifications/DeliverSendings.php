@@ -110,8 +110,8 @@ final class DeliverSendings
         $now = now();
         $cutoff = $now->copy()->subMinutes(5);
         $stale = Resource::Sending->query()->where('isDeleted', false)->where(function ($query) use ($now, $cutoff): void {
-            $query->where(fn ($ready) => $ready->whereIn('status', [0, 1])->where('expire', '<=', $now))
-                ->orWhere(fn ($queued) => $queued->where('status', 2)->where(fn ($claim) => $claim
+            $query->where(fn ($ready) => $ready->whereIn('status', [Status::New->value, Status::Ready->value])->where('expire', '<=', $now))
+                ->orWhere(fn ($queued) => $queued->where('status', Status::Sending->value)->where(fn ($claim) => $claim
                     ->where('claimedAt', '<=', $cutoff)
                     ->orWhere(fn ($unclaimed) => $unclaimed->whereNull('claimedAt')->where('updatedAt', '<=', $cutoff))));
         })->orderBy('id')->limit($limit)->get();
