@@ -149,5 +149,15 @@ check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive
 $accounts = $read('app/Admin/AdminAccounts.php');
 check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
 
+$adminController = $read('app/Http/AdminController.php');
+check('large admin lists use simple pagination', str_contains($adminController, 'simplePaginate(25)'));
+
+$adminView = $read('resources/views/admin.blade.php');
+check('pagination tolerates a simple paginator', str_contains($adminView, "method_exists(\$rows, 'lastPage')"));
+check('delete confirmation uses a data attribute', str_contains($adminView, 'data-confirm='));
+check('no inline submit handler remains', ! str_contains($adminView, 'onsubmit='));
+check('admin script is external', is_file($root.'/public/admin.js'));
+check('CSP forbids inline scripts', ! str_contains($security, "script-src 'self' 'unsafe-inline'"));
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

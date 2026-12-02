@@ -12,6 +12,7 @@
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="{{ asset('admin.css') }}">
     @if ($resource === App\Notifications\Resource::Scenario && $canEdit)<script src="{{ asset('admin-scenario.js') }}" defer></script>@endif
+    <script src="{{ asset('admin.js') }}" defer></script>
 </head>
 <body class="{{ $workspace ? 'workspace' : 'login' }}">
 @php
@@ -170,7 +171,7 @@
                 </div>
                 <footer class="pagination">
                     @if ($resource !== App\Notifications\Resource::EventLog)
-                        <span>Страница {{ $rows->currentPage() }} из {{ $rows->lastPage() }}</span>
+                        <span>Страница {{ $rows->currentPage() }}@if (method_exists($rows, 'lastPage')) из {{ $rows->lastPage() }}@endif</span>
                     @endif
                     @if ($rows->previousPageUrl()) <a href="{{ $rows->previousPageUrl() }}">Назад</a> @endif
                     @if ($rows->nextPageUrl()) <a href="{{ $rows->nextPageUrl() }}">Далее</a> @endif
@@ -228,7 +229,7 @@
                         <button class="button primary" type="submit">Сохранить</button>
                     </form>
                     @if ($key !== null)
-                        <form class="delete" method="post" action="{{ route('admin.delete', [...$params, 'key'=>$key]) }}" onsubmit="return confirm('{{ $resource === App\Notifications\Resource::Channel ? 'Отключить канал? История отправок сохранится. Отправки в обработке могут завершиться.' : 'Удалить запись?' }}')">
+                        <form class="delete" method="post" action="{{ route('admin.delete', [...$params, 'key'=>$key]) }}" data-confirm="{{ $resource === App\Notifications\Resource::Channel ? 'Отключить канал? История отправок сохранится. Отправки в обработке могут завершиться.' : 'Удалить запись?' }}">
                             @csrf
                             <button class="button danger" type="submit">{{ $resource === App\Notifications\Resource::Channel ? 'Отключить канал' : 'Удалить' }}</button>
                         </form>
