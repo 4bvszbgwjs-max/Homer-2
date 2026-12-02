@@ -190,9 +190,9 @@ check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARG
 check('password hashing stores its result', str_contains($accounts, "\$data['password_hash'] = \$hash;"));
 $intakeSource = $read('app/Notifications/MessageIntake.php');
 $recordsSource = $read('app/Notifications/NotificationRecords.php');
-check('nested writes reuse the outer transaction', str_contains($directory, 'DB::connection()->transactionLevel()')
-    && str_contains($intakeSource, 'DB::connection()->transactionLevel()')
-    && str_contains($recordsSource, 'DB::connection()->transactionLevel()'));
+check('nested writes keep savepoints', str_contains($directory, 'DB::transaction($persist)')
+    && str_contains($intakeSource, 'DB::transaction($persist, 3)')
+    && str_contains($recordsSource, 'DB::transaction($persist, 3)'));
 
 check('admin confirm script guards the event target', str_contains($read('public/admin.js'), 'typeof form.getAttribute'));
 

@@ -22,7 +22,7 @@ final class Directory
         $data = $this->validate($resource, $input, $key === null);
         $persist = fn (): array => $this->write($resource, $data, $key);
         try {
-            return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist);
+            return DB::transaction($persist);
         } catch (UniqueConstraintViolationException) {
             $field = match ($resource) {
                 Resource::Channel => 'code',

@@ -66,7 +66,7 @@ final class MessageIntake
                 return $result;
         };
         try {
-            return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist, 3);
+            return DB::transaction($persist, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['uuid' => 'The message UUID is already in use.']);
         }

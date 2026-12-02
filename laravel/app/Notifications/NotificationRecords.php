@@ -42,7 +42,7 @@ final class NotificationRecords
                 return Resource::Message->serialize($query->first());
         };
         try {
-            return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist, 3);
+            return DB::transaction($persist, 3);
         } catch (UniqueConstraintViolationException $exception) {
             $field = str_contains($exception->errorInfo[2] ?? '', 'messages_eventid_unique') ? 'eventId' : 'uuid';
             throw ValidationException::withMessages([$field => 'This value is already in use.']);
@@ -110,7 +110,7 @@ final class NotificationRecords
             return Resource::Sending->serialize(Resource::Sending->query()->where('id', $id)->first());
         };
 
-        return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist, 3);
+        return DB::transaction($persist, 3);
     }
 
     public function delete(Resource $resource, int $id): void
