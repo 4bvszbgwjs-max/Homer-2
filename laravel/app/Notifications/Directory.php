@@ -235,6 +235,15 @@ final class Directory
 
     private function validate(Resource $resource, array $input, bool $creating): array
     {
+        // The API keeps empty strings (ConvertEmptyStringsToNull is disabled for api/*),
+        // so normalise optional strict fields before applying the email/regex rules.
+        if ($resource === Resource::Recipient) {
+            foreach (['email', 'telegramChatId'] as $field) {
+                if (($input[$field] ?? null) === '') {
+                    $input[$field] = null;
+                }
+            }
+        }
         $required = $creating ? 'required' : 'sometimes|required';
         $rules = ['isDeleted' => 'boolean', ...match ($resource) {
             Resource::Channel => [
@@ -244,7 +253,7 @@ final class Directory
                 ...($creating ? ['code' => 'required|alpha_dash:ascii|max:50'] : []),
             ],
             Resource::Recipient => [
-                'phone' => $required.'|string|max:200|regex:/\A\+?[0-9][0-9\s()\-]{3,199}\z/',
+                'phone' => $required.'|string|max:200',
                 'name' => 'nullable|string|max:200',
                 'email' => 'nullable|email|max:200',
                 'applicationFirebaseToken' => 'nullable|string|max:200',

@@ -633,6 +633,8 @@ $cases = [
         }
     },
     'metrics include empty channels and every status' => function () use ($kernel, $request, $createChannel): void {
+        config(['homer.metrics_token' => 'monitor-fixture']);
+        $scrape = fn () => $kernel->handle(Request::create('/metrics', server: ['HTTP_AUTHORIZATION' => 'Bearer monitor-fixture']));
         $active = $createChannel();
         $empty = $createChannel();
         $message = $request('POST', 'message', ['subject' => 'Metrics fixture'], 200)['data'][0];
@@ -642,14 +644,14 @@ $cases = [
         $previousCacheSeconds = config('homer.metrics_cache_seconds');
         config(['homer.metrics_cache_seconds' => 10]);
         Cache::forget('homer:metrics:v1');
-        $response = $kernel->handle(Request::create('/metrics'));
+        $response = $scrape();
         $body = $response->getContent();
         foreach ([
             'homer_sendings_statistics_channel{Channel="'.$active.'"} 1',
             'homer_sendings_statistics_channel{Channel="'.$empty.'"} 0',
             'homer_sendings_statistics_status{Status="SENT"} 1',
             'homer_messages_statistics{Status="DELIVERED"} 1',
-            'homer_messages_statistics{Status="ARCHIVED"} 0',
+            'homer_messages_statistics{Status="READ"} 0',
         ] as $sample) {
             if ($response->getStatusCode() !== 200 || ! str_contains($body, $sample."\n")) {
                 throw new RuntimeException('Unexpected Prometheus metric: '.$sample);
@@ -657,15 +659,16 @@ $cases = [
         }
         DB::table('sendings')->where('id', $sending['id'])->update(['status' => 4]);
         try {
-            if ($kernel->handle(Request::create('/metrics'))->getContent() !== $body) {
+            if ($scrape()->getContent() !== $body) {
                 throw new RuntimeException('The second scrape did not reuse the cached metrics.');
             }
             config(['homer.metrics_cache_seconds' => 0]);
-            $updated = $kernel->handle(Request::create('/metrics'))->getContent();
+            $updated = $scrape()->getContent();
             if (! str_contains($updated, 'homer_sendings_statistics_status{Status="UNSENT"} 1'."\n")) {
                 throw new RuntimeException('The scrape did not read current metrics with caching disabled.');
             }
         } finally {
+            config(['homer.metrics_token' => null]);
             config(['homer.metrics_cache_seconds' => $previousCacheSeconds]);
             Cache::forget('homer:metrics:v1');
         }

@@ -19,6 +19,9 @@ final class ScenarioRouting
     {
         $chosen = [];
         foreach ($first as $rule) {
+            if (! is_array($rule) || ! is_string($rule['channel'] ?? null)) {
+                continue;
+            }
             if (($rule['isActive'] ?? false) && $available->has($rule['channel']) && $this->matches($rule, $recipient)
                 && $this->destination($metadata, $recipient, $rule, $available->get($rule['channel'])) !== null) {
                 $chosen[$rule['channel']] = $rule;
@@ -27,6 +30,9 @@ final class ScenarioRouting
         }
 
         foreach ($every as $rule) {
+            if (! is_array($rule) || ! is_string($rule['channel'] ?? null)) {
+                continue;
+            }
             if (($rule['isActive'] ?? false) && $available->has($rule['channel']) && $this->matches($rule, $recipient)) {
                 $code = $rule['channel'];
                 if (isset($chosen[$code]) && $this->destination($metadata, $recipient, $rule, $available->get($code)) === null) {

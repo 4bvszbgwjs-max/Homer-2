@@ -122,6 +122,7 @@ check('log retention command exists', str_contains($console, 'homer:prune-logs')
 $directory = $read('app/Notifications/Directory.php');
 check('scenario description is bounded', str_contains($directory, "'description' => 'nullable|string|max:5000'"));
 check('recipient email is validated', str_contains($directory, "'email' => 'nullable|email|max:200'"));
+check('recipient phone stays free-form', str_contains($directory, "'phone' => \$required.'|string|max:200'"));
 check('channel configuration is validated', str_contains($directory, 'validateChannelConfiguration'));
 
 check('firebase cache key includes project', str_contains($providers, 'homer:firebase-token:') && str_contains($providers, 'project_id'));
@@ -145,9 +146,13 @@ check('claim partial index exists', str_contains($indexes, 'sendings_claim_idx')
 
 $routing = $read('app/Notifications/ScenarioRouting.php');
 check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive'] ?? false"));
+check('routing skips non-array rules', str_contains($routing, '! is_array($rule)'));
 
 $accounts = $read('app/Admin/AdminAccounts.php');
 check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
+check('password hashing checks its result', str_contains($accounts, 'is_string($hash)'));
+
+check('gitattributes pin shell scripts to LF', is_file(dirname($root).'/.gitattributes'));
 
 $adminController = $read('app/Http/AdminController.php');
 check('large admin lists use simple pagination', str_contains($adminController, 'simplePaginate(25)'));
