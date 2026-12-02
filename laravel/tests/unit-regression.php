@@ -146,5 +146,8 @@ check('claim partial index exists', str_contains($indexes, 'sendings_claim_idx')
 $routing = $read('app/Notifications/ScenarioRouting.php');
 check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive'] ?? false"));
 
+$accounts = $read('app/Admin/AdminAccounts.php');
+check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

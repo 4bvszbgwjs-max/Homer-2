@@ -97,7 +97,9 @@ final class AdminAccounts
         }
         unset($data['password']);
         if ($password !== null) {
-            $data['password_hash'] = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+            $data['password_hash'] = defined('PASSWORD_ARGON2ID')
+                ? password_hash($password, PASSWORD_ARGON2ID, ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 2])
+                : password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
         }
 
         DB::transaction(function () use ($data, $actor, $id, $actorId): void {
