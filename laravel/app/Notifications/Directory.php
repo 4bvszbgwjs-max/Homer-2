@@ -25,6 +25,7 @@ final class Directory
                 Resource::Channel => 'code',
                 Resource::Recipient => 'phone',
                 Resource::Scenario => 'uuid',
+                default => 'id',
             };
             throw ValidationException::withMessages([$field => 'This value is already in use.']);
         }
@@ -189,47 +190,39 @@ final class Directory
 
     private function validateChannelConfiguration(string $sender, array $config): void
     {
-        $missing = [];
-        foreach (match ($sender) {
-            'notices' => ['url'],
-            'builtinEmail' => ['server', 'email'],
-            'smsIdgtl' => ['url'],
-            'emailRetailRocket' => ['url'],
-            'telegram' => ['token'],
+        // Validate the shape of provided settings without forcing every field up front:
+        // a channel may be created empty and configured later from the admin UI.
+        $rules = match ($sender) {
+            'notices', 'smsIdgtl' => [
+                'url' => 'nullable|url|max:500',
+                'token' => 'nullable|string|max:500',
+            ],
+            'builtinEmail' => [
+                'server' => 'nullable|string|max:255',
+                'email' => 'nullable|email|max:255',
+                'user' => 'nullable|string|max:255',
+                'password' => 'nullable|string|max:500',
+            ],
+            'emailRetailRocket' => [
+                'url' => 'nullable|url|max:500',
+                'apikey' => 'nullable|string|max:500',
+                'apiKeyValue' => 'nullable|string|max:500',
+            ],
+            'telegram' => ['token' => 'nullable|string|max:500'],
+            'pushFirebase' => [
+                'url' => 'nullable|url|max:500',
+                'serviceAccount' => 'nullable|array',
+                'serviceAccount.project_id' => 'nullable|string|max:255',
+                'serviceAccount.client_email' => 'nullable|email|max:255',
+                'serviceAccount.private_key' => 'nullable|string',
+            ],
             default => [],
-        } as $field) {
-            if (! is_string($config[$field] ?? null) || $config[$field] === '') {
-                $missing[] = $field;
-            }
-        }
+        };
+        Validator::make($config, $rules)->validate();
 
-        if ($sender === 'emailRetailRocket') {
-            $apiKey = $config['apikey'] ?? $config['apiKeyValue'] ?? null;
-            if (! is_string($apiKey) || $apiKey === '') {
-                $missing[] = 'apikey';
-            }
-        }
         if ($sender === 'builtinEmail' && ($config['user'] ?? '') !== ''
             && (! is_string($config['password'] ?? null) || $config['password'] === '')) {
-            $missing[] = 'password';
-        }
-        if ($sender === 'pushFirebase') {
-            $account = $config['serviceAccount'] ?? null;
-            if (is_array($account)) {
-                foreach (['project_id', 'client_email', 'private_key'] as $field) {
-                    if (! is_string($account[$field] ?? null) || $account[$field] === '') {
-                        $missing[] = 'serviceAccount.'.$field;
-                    }
-                }
-            } elseif (! is_string($config['url'] ?? null) || $config['url'] === '') {
-                $missing[] = 'serviceAccount';
-            }
-        }
-
-        if ($missing !== []) {
-            throw ValidationException::withMessages([
-                'config' => 'Заполните обязательные настройки канала: '.implode(', ', array_values(array_unique($missing))).'.',
-            ]);
+            throw ValidationException::withMessages(['config' => 'Заполните обязательные настройки канала: password.']);
         }
     }
 
@@ -268,6 +261,7 @@ final class Directory
                 'messageType' => 'nullable|integer|between:0,2',
                 'byDefault' => 'boolean',
             ],
+            default => [],
         }];
 
         if ($resource === Resource::Scenario) {

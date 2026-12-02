@@ -66,6 +66,7 @@ final class PrepareSendings
                     $codes[$code] = true;
                 }
             }
+            /** @var Collection<string, string> $available */
             $available = new Collection;
             foreach (array_chunk(array_keys($codes), 1000) as $chunk) {
                 $available = $available->union(Resource::Channel->query()->whereIn('code', $chunk)
@@ -78,6 +79,7 @@ final class PrepareSendings
             foreach ($active as $message) {
                 $recipient = $recipients->get($message->recipientId);
                 $explicitScenario = $message->scenario_id;
+                /** @var object|null $scenario */
                 $scenario = $explicitScenario === null ? $defaults->get($message->type) : $byUuid->get($explicitScenario);
                 [$first, $every] = $scenarioRules[$scenario?->uuid] ?? [[], []];
                 $metadata = (array) json_decode($message->metadata, true, flags: JSON_THROW_ON_ERROR);

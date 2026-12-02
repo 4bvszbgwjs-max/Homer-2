@@ -35,6 +35,7 @@ final class AdminTransfer
                     Resource::Message => 'eventId',
                     Resource::Scenario => 'uuid',
                     Resource::Sending => 'id',
+                    default => throw ValidationException::withMessages(['records' => 'Этот тип записей нельзя импортировать.']),
                 };
                 $identity = $input[$field] ?? null;
                 if ($identity !== null && ! is_string($identity) && ! is_int($identity)) {

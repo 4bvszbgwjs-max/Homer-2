@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class NotificationRecordsController
 {
@@ -28,6 +29,7 @@ final class NotificationRecordsController
         $data = match (Resource::from($record)) {
             Resource::Message => $records->updateMessage($id, $input),
             Resource::Sending => $records->saveSending($input, $id, $replace),
+            default => throw new NotFoundHttpException,
         };
 
         return $this->respond($data);

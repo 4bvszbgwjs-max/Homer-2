@@ -12,6 +12,7 @@ use Ramsey\Uuid\Uuid;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Email;
 
 final class Providers
@@ -92,7 +93,11 @@ final class Providers
         $transport->setRequireTls(true);
         // Each notification uses a fresh SMTP session and explicitly completes the handshake before send().
         $transport->setPingThreshold(PHP_INT_MAX);
-        $transport->getStream()->setTimeout(10)->setStreamOptions(['ssl' => [
+        $stream = $transport->getStream();
+        if ($stream instanceof SocketStream) {
+            $stream->setTimeout(10);
+        }
+        $stream->setStreamOptions(['ssl' => [
             'peer_name' => $host,
             'verify_peer' => true,
             'verify_peer_name' => true,
@@ -108,7 +113,10 @@ final class Providers
         $email->getHeaders()->addIdHeader('Message-ID', $id.'@homer.local');
         // Only try another checked address before any message data has been sent.
         foreach ($addresses as $index => $address) {
-            $transport->getStream()->setHost($address);
+            $stream = $transport->getStream();
+            if ($stream instanceof SocketStream) {
+                $stream->setHost($address);
+            }
             try {
                 $transport->start();
                 break;
