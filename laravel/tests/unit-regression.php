@@ -158,6 +158,12 @@ check('password hashing checks its result', str_contains($accounts, 'is_string($
 check('gitattributes pin shell scripts to LF', is_file(dirname($root).'/.gitattributes'));
 check('admin confirm script guards the event target', str_contains($read('public/admin.js'), 'typeof form.getAttribute'));
 
+$workflow = $read('../.github/workflows/laravel.yml');
+check('ci runs the regression suite', str_contains($workflow, 'tests/unit-regression.php'));
+check('ci compiles blade views', str_contains($workflow, 'artisan view:cache'));
+check('ci validates the composer manifest', str_contains($workflow, 'validate --no-check-publish'));
+check('local verify script exists', is_file($root.'/scripts/verify.sh'));
+
 $adminController = $read('app/Http/AdminController.php');
 check('large admin lists use simple pagination', str_contains($adminController, 'simplePaginate(25)'));
 

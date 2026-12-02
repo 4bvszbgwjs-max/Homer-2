@@ -33,6 +33,15 @@ jobs:
         run: >-
           docker run --rm --entrypoint sh homer-octane:ci
           -c 'find app bootstrap config database public routes tests -name "*.php" -exec php -l {} +'
+      - name: Validate Composer manifest
+        if: matrix.postgres == 16
+        run: docker run --rm --entrypoint composer homer-octane:ci validate --no-check-publish --no-interaction
+      - name: Compile Blade views
+        if: matrix.postgres == 16
+        run: docker run --rm --entrypoint php homer-octane:ci artisan view:cache
+      - name: Run dependency-free regression suite
+        if: matrix.postgres == 16
+        run: docker run --rm --entrypoint php homer-octane:ci tests/unit-regression.php
       - name: Analyze PHP with PHPStan
         if: matrix.postgres == 16
         # Level 5 is advisory on the first pass: report findings without failing the
