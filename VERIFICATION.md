@@ -32,6 +32,12 @@ cd laravel
 bash tests/smoke-compose.sh homer-octane:local
 ```
 
+Бэкапы включаются отдельным профилем (в обычном `up` не стартуют):
+
+```sh
+docker compose --profile backup up -d backup
+```
+
 ## CI
 
 Workflow `.github/workflows/laravel.yml` на каждый push в `main` и PR:

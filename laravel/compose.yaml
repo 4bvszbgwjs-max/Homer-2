@@ -139,6 +139,7 @@ services:
 
   backup:
     image: ${HOMER_POSTGRES_IMAGE:-postgres:16-alpine}
+    profiles: ["backup"]
     restart: unless-stopped
     environment:
       PGHOST: postgres

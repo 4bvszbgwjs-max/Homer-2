@@ -38,7 +38,9 @@ jobs:
         run: docker run --rm --entrypoint composer homer-octane:ci validate --no-check-publish --no-interaction
       - name: Compile Blade views
         if: matrix.postgres == 16
-        run: docker run --rm --entrypoint php homer-octane:ci artisan view:cache
+        run: >-
+          docker run --rm -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          --entrypoint php homer-octane:ci artisan view:cache
       - name: Run dependency-free regression suite
         if: matrix.postgres == 16
         run: docker run --rm --entrypoint php homer-octane:ci tests/unit-regression.php

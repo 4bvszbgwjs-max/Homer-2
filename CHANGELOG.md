@@ -67,6 +67,7 @@
 - **CI дополнен гейтами:** `composer validate`, `artisan view:cache` (компиляция Blade) и `tests/unit-regression.php` на каждый push/PR.
 - **Локальный скрипт** `scripts/verify.sh` — один запуск линта, unit-набора и проверки манифеста.
 - **Документ** `VERIFICATION.md`: что проверяется, команды, критерии приёмки и ручной smoke после деплоя.
+- **Backup-сервис вынесен в профиль `backup`**, чтобы не влиять на `docker compose up --wait` в smoke: включается через `docker compose --profile backup up -d backup`.
 
 ### Осталось в бэклоге (требует стенда/UI)
 

@@ -30,27 +30,31 @@ function skip(string $name): void
 }
 
 echo "Test 1: PHP syntax of every project file\n";
-$files = [];
-$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
-foreach ($iterator as $file) {
-    if (! $file->isFile() || $file->getExtension() !== 'php') {
-        continue;
+if (! function_exists('exec')) {
+    skip('php -l (exec is disabled)');
+} else {
+    $files = [];
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    foreach ($iterator as $file) {
+        if (! $file->isFile() || $file->getExtension() !== 'php') {
+            continue;
+        }
+        if (str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR)) {
+            continue;
+        }
+        $files[] = $file->getPathname();
     }
-    if (str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR)) {
-        continue;
+    $lintFailures = [];
+    foreach ($files as $path) {
+        $output = [];
+        $status = 0;
+        exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($path).' 2>&1', $output, $status);
+        if ($status !== 0) {
+            $lintFailures[] = $path;
+        }
     }
-    $files[] = $file->getPathname();
+    check('lint '.count($files).' PHP files', $lintFailures === [], implode(', ', $lintFailures));
 }
-$lintFailures = [];
-foreach ($files as $path) {
-    $output = [];
-    $status = 0;
-    exec(escapeshellarg(PHP_BINARY).' -l '.escapeshellarg($path).' 2>&1', $output, $status);
-    if ($status !== 0) {
-        $lintFailures[] = $path;
-    }
-}
-check('lint '.count($files).' PHP files', $lintFailures === [], implode(', ', $lintFailures));
 
 echo "Test 2: pure delivery and metrics logic\n";
 require $root.'/app/Notifications/DeliverSendings.php';

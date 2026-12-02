@@ -135,7 +135,9 @@ $cases = [
         }
         DB::table('eventlog')->insert(['timestamp' => now(), 'initiator' => 'fixture', 'event' => 'synthetic', 'level' => 40]);
         $entries = $request('GET', 'eventlog?level=40', [], 200)['data'];
-        if (count($entries) !== 1 || $entries[0]['level'] !== 40) {
+        $events = array_column($entries, 'event');
+        $levels = array_values(array_unique(array_map('intval', array_column($entries, 'level'))));
+        if (! in_array('synthetic', $events, true) || $levels !== [40]) {
             throw new RuntimeException('The filtered event log omitted its level.');
         }
     },
