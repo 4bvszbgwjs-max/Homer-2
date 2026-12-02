@@ -167,7 +167,11 @@ final class Providers
     private function retailRocket(array $config, object $sending, ?object $message, string $fallback): string
     {
         $metadata = $message ? json_decode($message->metadata, flags: JSON_THROW_ON_ERROR) : (object) [];
-        $url = new Uri($this->required($config, 'url'));
+        $urlString = $this->required($config, 'url');
+        if (filter_var($urlString, FILTER_VALIDATE_URL) === false) {
+            throw new DeliveryFailure('invalid_provider_configuration');
+        }
+        $url = new Uri($urlString);
         if (isset($metadata->campaignId) && (is_string($metadata->campaignId) || is_int($metadata->campaignId))) {
             $url = $url->withPath(rtrim($url->getPath(), '/').'/'.rawurlencode((string) $metadata->campaignId));
         }

@@ -3,13 +3,15 @@
 namespace App\Http;
 
 use App\Admin\AdminAccounts;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class AdminWorkspaceController
 {
-    public function accounts(AdminAccounts $accounts)
+    public function accounts(AdminAccounts $accounts): View
     {
         return view('admin', [
             'resource' => null, 'panel' => 'accounts', 'panelTitle' => 'Учётные записи',
@@ -18,7 +20,7 @@ final class AdminWorkspaceController
         ]);
     }
 
-    public function accountForm(AdminAccounts $accounts, ?string $id = null)
+    public function accountForm(AdminAccounts $accounts, ?string $id = null): View
     {
         $id = $this->accountId($id);
         return view('admin', [
@@ -28,7 +30,7 @@ final class AdminWorkspaceController
         ]);
     }
 
-    public function saveAccount(Request $request, AdminAccounts $accounts, ?string $id = null)
+    public function saveAccount(Request $request, AdminAccounts $accounts, ?string $id = null): RedirectResponse
     {
         $id = $this->accountId($id);
         $actor = $request->attributes->get('admin');
@@ -56,7 +58,7 @@ final class AdminWorkspaceController
         return $number;
     }
 
-    public function audit()
+    public function audit(): View
     {
         return view('admin', [
             'resource' => null, 'panel' => 'audit', 'panelTitle' => 'Журнал действий',
@@ -64,7 +66,7 @@ final class AdminWorkspaceController
         ]);
     }
 
-    public function queue()
+    public function queue(): View
     {
         $now = now();
         $pending = DB::select(<<<'SQL'

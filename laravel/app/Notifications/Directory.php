@@ -186,7 +186,9 @@ final class Directory
 
     private function activeChannels(array $rules): array
     {
-        return array_column(array_filter($rules, fn (array $rule) => $rule['isActive']), 'channel');
+        return array_column(array_filter($rules, static fn ($rule): bool => is_array($rule)
+            && (bool) ($rule['isActive'] ?? false)
+            && is_string($rule['channel'] ?? null)), 'channel');
     }
 
     private function validateChannelConfiguration(string $sender, array $config): void

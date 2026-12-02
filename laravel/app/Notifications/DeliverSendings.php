@@ -128,7 +128,7 @@ final class DeliverSendings
 
     private function finish(object $sending, array $changes, bool $stale = false): void
     {
-        DB::transaction(function () use ($sending, $changes, $stale): void {
+        $persist = function () use ($sending, $changes, $stale): void {
             // Serialize aggregate updates for all sendings belonging to one message.
             $parentId = $sending->message === null
                 ? null
@@ -154,7 +154,15 @@ final class DeliverSendings
                     'tracing' => 'sending_id='.$sending->id,
                 ]);
             }
-        }, 3);
+        };
+
+        if (DB::connection()->transactionLevel() > 0) {
+            $persist();
+
+            return;
+        }
+
+        DB::transaction($persist, 3);
     }
 
     public static function refreshMessages(array $ids): void

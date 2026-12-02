@@ -135,6 +135,7 @@ check('scenario description is bounded', str_contains($directory, "'description'
 check('recipient email is validated', str_contains($directory, "'email' => 'nullable|email|max:200'"));
 check('recipient phone stays free-form', str_contains($directory, "'phone' => \$required.'|string|max:200'"));
 check('channel configuration is validated', str_contains($directory, 'validateChannelConfiguration'));
+check('directory tolerates legacy rules', str_contains($directory, "\$rule['isActive'] ?? false"));
 
 check('firebase cache key includes project', str_contains($providers, 'homer:firebase-token:') && str_contains($providers, 'project_id'));
 
@@ -144,6 +145,12 @@ check('json serialization tolerates null', str_contains($resourceSource, '=== nu
 $prepare = $read('app/Notifications/PrepareSendings.php');
 check('missing scenario is reported', str_contains($prepare, "'scenario_missing'"));
 check('prepare explains empty preparation', str_contains($prepare, 'missingReason'));
+check('prepare tolerates legacy rules', str_contains($prepare, "\$rule['isActive'] ?? false"));
+check('prepare quarantines invalid scenario JSON', str_contains($prepare, 'catch (JsonException)'));
+
+$deliverySource = $read('app/Notifications/DeliverSendings.php');
+check('delivery reuses the outer transaction', str_contains($deliverySource, 'DB::connection()->transactionLevel()'));
+check('list filters are bounded', str_contains($read('app/Http/NotificationController.php'), "'string|max:200'"));
 
 $compose = $read('compose.yaml');
 check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));

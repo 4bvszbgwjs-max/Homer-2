@@ -5,6 +5,7 @@ namespace App\Notifications;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use JsonException;
 
 final class PrepareSendings
 {
@@ -49,11 +50,19 @@ final class PrepareSendings
             $scenarioRules = [];
             $codes = [];
             foreach ($scenarios as $scenario) {
-                $first = json_decode($scenario->channelsFirstOf, true, flags: JSON_THROW_ON_ERROR);
-                $every = json_decode($scenario->channelsEveryOf, true, flags: JSON_THROW_ON_ERROR);
+                try {
+                    $first = json_decode($scenario->channelsFirstOf, true, flags: JSON_THROW_ON_ERROR);
+                    $every = json_decode($scenario->channelsEveryOf, true, flags: JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    logger()->warning('Scenario rules are invalid JSON.', ['scenario_id' => $scenario->id]);
+                    $first = [];
+                    $every = [];
+                }
+                $first = is_array($first) ? $first : [];
+                $every = is_array($every) ? $every : [];
                 $scenarioRules[$scenario->uuid] = [$first, $every];
                 foreach ([...$first, ...$every] as $rule) {
-                    if ($rule['isActive']) {
+                    if (is_array($rule) && ($rule['isActive'] ?? false) && is_string($rule['channel'] ?? null)) {
                         $codes[$rule['channel']] = true;
                     }
                 }

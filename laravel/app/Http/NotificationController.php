@@ -24,8 +24,8 @@ final class NotificationController
             $rules[$field] = match ($field) {
                 'id', 'status', 'type', 'message', 'messageType', 'level' => 'integer',
                 'isDeleted', 'byDefault' => 'in:0,1,true,false,True,False',
-                'uuid' => $resource === Resource::Message ? 'uuid' : 'string',
-                default => 'string',
+                'uuid' => $resource === Resource::Message ? 'uuid' : 'string|max:200',
+                default => 'string|max:200',
             };
         }
         foreach ($resource->dates() as $field) {

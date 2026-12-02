@@ -8,24 +8,28 @@ use App\Notifications\AdminTransfer;
 use App\Notifications\Directory;
 use App\Notifications\Resource;
 use App\Notifications\ScenarioRouting;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use JsonException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 final class AdminController
 {
     private const SEARCH = ['recipient' => ['name', 'phone', 'email'], 'channel' => ['code', 'name'], 'scenario' => ['title', 'description'],
         'message' => ['subject', 'eventId', 'recipientId'], 'sending' => ['subject', 'destination', 'uuid'], 'eventlog' => ['event', 'initiator']];
 
-    public function login(Request $request, AdminAccounts $accounts)
+    public function login(Request $request, AdminAccounts $accounts): View|RedirectResponse
     {
         return $accounts->identity($request) !== null
             ? redirect()->route('admin.directory', ['resource' => 'channel'])
             : view('admin', ['resource' => null, 'requiresLogin' => $accounts->requiresLogin()]);
     }
 
-    public function authenticate(Request $request, AdminAccounts $accounts)
+    public function authenticate(Request $request, AdminAccounts $accounts): RedirectResponse
     {
         $credentials = $request->validate(['login' => 'nullable|string|max:64', 'password' => 'required|string|max:1024']);
         if (! $accounts->authenticate($request, $credentials['login'] ?? null, $credentials['password'])) {
@@ -35,7 +39,7 @@ final class AdminController
         return redirect()->route('admin.directory', ['resource' => 'channel']);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -43,7 +47,7 @@ final class AdminController
         return redirect()->route('admin.login');
     }
 
-    public function index(Request $request, string $resource)
+    public function index(Request $request, string $resource): View
     {
         $type = Resource::from($resource);
         $query = $type->query()->orderByDesc($type->key());
@@ -68,7 +72,7 @@ final class AdminController
         return view('admin', ['resource' => $type, 'rows' => $rows]);
     }
 
-    public function form(Request $request, Directory $directory, string $resource, ?string $key = null)
+    public function form(Request $request, Directory $directory, string $resource, ?string $key = null): View
     {
         $type = Resource::from($resource);
 
@@ -80,7 +84,7 @@ final class AdminController
         ]);
     }
 
-    public function preview(Request $request, Directory $directory, ScenarioRouting $routing, ?string $key = null)
+    public function preview(Request $request, Directory $directory, ScenarioRouting $routing, ?string $key = null): RedirectResponse
     {
         $type = Resource::Scenario;
         $record = $key === null ? [] : $this->present($type, $directory->find($type, $key));
@@ -117,12 +121,12 @@ final class AdminController
         return $response->with('scenario_preview', $selection);
     }
 
-    private function scenarioChannels()
+    private function scenarioChannels(): Collection
     {
         return Resource::Channel->query()->orderBy('name')->get(['code', 'name', 'sender', 'isDeleted']);
     }
 
-    public function save(Request $request, AdminTransfer $transfer, string $resource, ?string $key = null)
+    public function save(Request $request, AdminTransfer $transfer, string $resource, ?string $key = null): RedirectResponse
     {
         $type = Resource::from($resource);
         $this->validateKey($type, $key);
@@ -143,7 +147,7 @@ final class AdminController
         return redirect()->route('admin.directory', ['resource' => $resource])->with('status', 'Запись сохранена.');
     }
 
-    public function export(Request $request, AdminSpreadsheet $sheets, string $resource)
+    public function export(Request $request, AdminSpreadsheet $sheets, string $resource): SymfonyResponse
     {
         $type = Resource::from($resource);
         $format = $request->query('format', 'json');
@@ -175,7 +179,7 @@ final class AdminController
         }, $filename, $headers + ['Content-Type' => 'application/json; charset=utf-8']);
     }
 
-    public function import(Request $request, AdminTransfer $transfer, AdminSpreadsheet $sheets, string $resource)
+    public function import(Request $request, AdminTransfer $transfer, AdminSpreadsheet $sheets, string $resource): RedirectResponse
     {
         $request->validate(['records' => 'required|file|max:2048']);
         try {
@@ -203,7 +207,7 @@ final class AdminController
         return back()->with('status', 'Импортировано записей: '.$count);
     }
 
-    public function delete(Request $request, AdminTransfer $transfer, string $resource, string $key)
+    public function delete(Request $request, AdminTransfer $transfer, string $resource, string $key): RedirectResponse
     {
         $type = Resource::from($resource);
         $this->validateKey($type, $key);
@@ -223,7 +227,7 @@ final class AdminController
         abort_if($key !== null && $resource->key() === 'id' && filter_var($key, FILTER_VALIDATE_INT) === false, 404);
     }
 
-    private function invalidForm(Request $request, Resource $resource, array $errors)
+    private function invalidForm(Request $request, Resource $resource, array $errors): RedirectResponse
     {
         $response = back()->withErrors($errors);
 
