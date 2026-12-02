@@ -24,6 +24,11 @@ function check(string $name, bool $ok, string $detail = ''): void
     echo "  FAIL {$name}".($detail !== '' ? " ({$detail})" : '')."\n";
 }
 
+function skip(string $name): void
+{
+    echo "  skip {$name}\n";
+}
+
 echo "Test 1: PHP syntax of every project file\n";
 $files = [];
 $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
@@ -155,13 +160,26 @@ $accounts = $read('app/Admin/AdminAccounts.php');
 check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
 check('password hashing checks its result', str_contains($accounts, 'is_string($hash)'));
 
-check('gitattributes pin shell scripts to LF', is_file(dirname($root).'/.gitattributes'));
 check('admin confirm script guards the event target', str_contains($read('public/admin.js'), 'typeof form.getAttribute'));
 
-$workflow = $read('../.github/workflows/laravel.yml');
-check('ci runs the regression suite', str_contains($workflow, 'tests/unit-regression.php'));
-check('ci compiles blade views', str_contains($workflow, 'artisan view:cache'));
-check('ci validates the composer manifest', str_contains($workflow, 'validate --no-check-publish'));
+// Repo-root files are absent when the suite runs inside the laravel Docker build context.
+$repoRoot = dirname($root);
+$gitattributes = $repoRoot.'/.gitattributes';
+if (is_file($gitattributes)) {
+    check('gitattributes pin shell scripts to LF', str_contains((string) file_get_contents($gitattributes), '*.sh text eol=lf'));
+} else {
+    skip('gitattributes (not part of the laravel build context)');
+}
+
+$workflowPath = $repoRoot.'/.github/workflows/laravel.yml';
+if (is_file($workflowPath)) {
+    $workflow = (string) file_get_contents($workflowPath);
+    check('ci runs the regression suite', str_contains($workflow, 'tests/unit-regression.php'));
+    check('ci compiles blade views', str_contains($workflow, 'artisan view:cache'));
+    check('ci validates the composer manifest', str_contains($workflow, 'validate --no-check-publish'));
+} else {
+    skip('ci workflow (not part of the laravel build context)');
+}
 check('local verify script exists', is_file($root.'/scripts/verify.sh'));
 
 $adminController = $read('app/Http/AdminController.php');
