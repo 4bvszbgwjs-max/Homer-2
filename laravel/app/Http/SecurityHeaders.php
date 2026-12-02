@@ -22,6 +22,9 @@ final class SecurityHeaders
         $headers->set('Referrer-Policy', 'same-origin');
         $headers->set('X-Permitted-Cross-Domain-Policies', 'none');
         $headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+        if ($request->isSecure()) {
+            $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
         $headers->set(
             'Content-Security-Policy',
             "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "

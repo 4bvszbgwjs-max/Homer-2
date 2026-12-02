@@ -66,7 +66,7 @@ final class AdminController
         }
         $rows = ($type === Resource::EventLog
             ? $query->cursorPaginate(25)
-            : (in_array($type, [Resource::Message, Resource::Sending], true) ? $query->simplePaginate(25) : $query->paginate(25)))
+            : $query->simplePaginate(25))
             ->withQueryString()->through(fn (object $row) => $this->present($type, $row));
 
         return view('admin', ['resource' => $type, 'rows' => $rows]);

@@ -95,7 +95,7 @@ check('message delete cancels pending sendings', str_contains($records, "Resourc
 check('message delete still guards claimed sendings', str_contains($records, '$this->lockIdleSendingsForMessages($sendings);'));
 
 $providers = $read('app/Notifications/Providers.php');
-check('firebase token is cached', str_contains($providers, 'Cache::remember($cacheKey, 3300'));
+check('firebase token is cached', str_contains($providers, 'Cache::remember($this->firebaseCacheKey($account), 3300'));
 check('firebase token request is split out', str_contains($providers, 'private function requestFirebaseToken('));
 
 $bootstrap = $read('bootstrap/app.php');
@@ -151,6 +151,10 @@ check('prepare quarantines invalid scenario JSON', str_contains($prepare, 'catch
 $deliverySource = $read('app/Notifications/DeliverSendings.php');
 check('delivery reuses the outer transaction', str_contains($deliverySource, 'DB::connection()->transactionLevel()'));
 check('list filters are bounded', str_contains($read('app/Http/NotificationController.php'), "'string|max:200'"));
+check('statuses are a backed enum', str_contains($read('app/Notifications/Status.php'), 'enum Status: int'));
+check('firebase token cache is invalidated on 401', str_contains($providers, 'provider_http_401'));
+check('HSTS is sent for secure requests', str_contains($read('app/Http/SecurityHeaders.php'), 'Strict-Transport-Security'));
+check('backups are verified and checksummed', str_contains($read('scripts/backup-postgres.sh'), 'pg_restore --list'));
 
 $compose = $read('compose.yaml');
 check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));

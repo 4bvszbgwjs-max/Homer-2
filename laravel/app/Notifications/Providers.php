@@ -196,16 +196,28 @@ final class Providers
             if (! is_array($account)) {
                 throw new DeliveryFailure('invalid_firebase_credentials');
             }
-            $token = $this->firebaseToken($account);
             $project = rawurlencode($this->required($account, 'project_id'));
-            $response = $this->http(['headers' => ['Authorization' => 'Bearer '.$token]], "https://fcm.googleapis.com/v1/projects/$project/messages:send", [
+            $url = "https://fcm.googleapis.com/v1/projects/$project/messages:send";
+            $payload = [
                 'message' => [
                     'token' => $sending->destination,
                     'notification' => ['title' => $sending->subject, 'body' => $sending->content ?? ''],
                     'data' => ['score' => $score],
                     'android' => ['ttl' => '3600s', 'priority' => 'HIGH', 'notification' => ['click_action' => $clickAction]],
                 ],
-            ], 'post')->json();
+            ];
+            $token = $this->firebaseToken($account);
+            try {
+                $response = $this->http(['headers' => ['Authorization' => 'Bearer '.$token]], $url, $payload, 'post')->json();
+            } catch (DeliveryFailure $error) {
+                if ($error->getMessage() !== 'provider_http_401') {
+                    throw $error;
+                }
+                // A revoked/rotated key leaves a stale token in the cache; mint one fresh and retry once.
+                Cache::forget($this->firebaseCacheKey($account));
+                $token = $this->firebaseToken($account);
+                $response = $this->http(['headers' => ['Authorization' => 'Bearer '.$token]], $url, $payload, 'post')->json();
+            }
 
             return $response['name'] ?? null;
         }
@@ -231,11 +243,15 @@ final class Providers
     private function firebaseToken(array $account): string
     {
         $clientEmail = $this->required($account, 'client_email');
-        $cacheKey = 'homer:firebase-token:'.hash('sha256', $clientEmail.'|'.($account['project_id'] ?? ''));
 
         // Reuse the OAuth access token for its lifetime instead of minting a fresh JWT
         // and exchanging it on every push notification.
-        return Cache::remember($cacheKey, 3300, fn (): string => $this->requestFirebaseToken($account, $clientEmail));
+        return Cache::remember($this->firebaseCacheKey($account), 3300, fn (): string => $this->requestFirebaseToken($account, $clientEmail));
+    }
+
+    private function firebaseCacheKey(array $account): string
+    {
+        return 'homer:firebase-token:'.hash('sha256', $this->required($account, 'client_email').'|'.($account['project_id'] ?? ''));
     }
 
     private function requestFirebaseToken(array $account, string $clientEmail): string

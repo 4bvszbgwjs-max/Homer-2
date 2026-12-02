@@ -31,36 +31,36 @@ final class DeliverSendings
 
             $channel = Resource::Channel->query()->where('code', $sending->channel)->where('isDeleted', false)->first();
             if ($channel === null) {
-                $this->finish($sending, ['status' => 4, 'deliveryError' => 'channel_disabled']);
+                $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_disabled']);
                 continue;
             }
 
             try {
                 $config = json_decode(Crypt::decryptString($channel->config), true, flags: JSON_THROW_ON_ERROR);
             } catch (Throwable) {
-                $this->finish($sending, ['status' => 4, 'deliveryError' => 'channel_configuration_invalid']);
+                $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']);
                 continue;
             }
             $message = Resource::Message->query()->where('id', $sending->message)->first();
             if ($message?->isDeleted) {
-                $this->finish($sending, ['status' => 4, 'deliveryError' => 'message_deleted']);
+                $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'message_deleted']);
                 continue;
             }
 
             try {
                 $uuid = $this->providers->send($channel->sender, $config, $sending, $message);
-                $result = ['uuid' => $uuid, 'status' => 3, 'deliveryError' => null];
+                $result = ['uuid' => $uuid, 'status' => Status::Sent->value, 'deliveryError' => null];
             } catch (DeliveryFailure $error) {
                 $retry = $error->retry && $sending->attempts < self::MAX_ATTEMPTS;
                 $result = [
-                    'status' => $retry ? 1 : ($error->uncertain ? 5 : 4),
+                    'status' => $retry ? Status::Ready->value : ($error->uncertain ? Status::Undelivered->value : Status::Unsent->value),
                     'retryAt' => $retry ? now()->addSeconds($this->retryDelay($sending->attempts)) : null,
                     'deliveryError' => $error->getMessage(),
                 ];
             } catch (Throwable $error) {
                 logger()->warning('Delivery outcome unknown', ['sending_id' => $sending->id, 'error_class' => $error::class]);
                 // The provider may have accepted the request before the connection failed.
-                $result = ['status' => 5, 'deliveryError' => 'delivery_outcome_unknown'];
+                $result = ['status' => Status::Undelivered->value, 'deliveryError' => 'delivery_outcome_unknown'];
             }
 
             $this->finish($sending, $result);
@@ -119,9 +119,9 @@ final class DeliverSendings
         // One commit for the whole stale batch instead of a commit per row.
         DB::transaction(function () use ($stale): void {
             foreach ($stale as $sending) {
-                $this->finish($sending, $sending->status === 2
-                    ? ['status' => 5, 'deliveryError' => 'delivery_outcome_unknown']
-                    : ['status' => 6], stale: true);
+                $this->finish($sending, $sending->status === Status::Sending->value
+                    ? ['status' => Status::Undelivered->value, 'deliveryError' => 'delivery_outcome_unknown']
+                    : ['status' => Status::Expired->value], stale: true);
             }
         }, 3);
     }
@@ -133,10 +133,10 @@ final class DeliverSendings
             $parentId = $sending->message === null
                 ? null
                 : Resource::Message->query()->where('id', $sending->message)->lockForUpdate()->value('id');
-            $expired = $changes['status'] === 6;
+            $expired = $changes['status'] === Status::Expired->value;
             $query = Resource::Sending->query()->where('id', $sending->id)->where('attempts', $sending->attempts)
                 ->where('message', $sending->message)->where('isDeleted', false)
-                ->whereIn('status', $expired ? [0, 1] : [2]);
+                ->whereIn('status', $expired ? [Status::New->value, Status::Ready->value] : [Status::Sending->value]);
             if ($stale) {
                 $query->where($expired ? 'expire' : 'claimedAt', $expired ? $sending->expire : $sending->claimedAt)
                     ->where('updatedAt', $sending->updatedAt);
@@ -149,7 +149,7 @@ final class DeliverSendings
                 Resource::EventLog->query()->insert([
                     'initiator' => 'homer:deliver',
                     'timestamp' => now(),
-                    'level' => $changes['status'] === 1 ? 30 : 40,
+                    'level' => $changes['status'] === Status::Ready->value ? 30 : 40,
                     'event' => $changes['deliveryError'],
                     'tracing' => 'sending_id='.$sending->id,
                 ]);

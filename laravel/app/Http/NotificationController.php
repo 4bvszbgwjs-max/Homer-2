@@ -6,6 +6,7 @@ use App\Notifications\DeliverSendings;
 use App\Notifications\MessageIntake;
 use App\Notifications\NotificationRecords;
 use App\Notifications\Resource;
+use App\Notifications\Status;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -109,11 +110,17 @@ final class NotificationController
 
     public function updateSendingStatus(Request $request, NotificationRecords $records): JsonResponse
     {
-        $statuses = ['sent' => 3, 'sending' => 3, 'unsent' => 4, 'undelivered' => 5, 'delivered' => 7];
+        $statuses = [
+            'sent' => Status::Sent->value,
+            'sending' => Status::Sent->value,
+            'unsent' => Status::Unsent->value,
+            'undelivered' => Status::Undelivered->value,
+            'delivered' => Status::Delivered->value,
+        ];
         $items = $this->payload($request);
         foreach ($items as $key => $item) {
             $item = array_change_key_case($item, CASE_LOWER);
-            $status = $item['status'] ?? 7;
+            $status = $item['status'] ?? Status::Delivered->value;
             $items[$key] = [
                 'uuid' => $item['uuid'] ?? $item['messageuuid'] ?? null,
                 'channel' => $item['channel'] ?? null,
