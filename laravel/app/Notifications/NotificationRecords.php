@@ -16,8 +16,7 @@ final class NotificationRecords
         MessageIntake::validateMetadata($input);
         $query = Resource::Message->query()->where('id', $id);
 
-        try {
-            return DB::transaction(function () use ($query, $input, $id): array {
+        $persist = function () use ($query, $input, $id): array {
                 $current = (clone $query)->lockForUpdate()->first() ?? abort(404);
                 $rules = MessageIntake::rules();
                 $rules['eventId'] = 'sometimes|required|string|max:200';
@@ -39,7 +38,9 @@ final class NotificationRecords
                 (clone $query)->update([...$data, 'updatedAt' => now()]);
 
                 return Resource::Message->serialize($query->first());
-            }, 3);
+        };
+        try {
+            return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist, 3);
         } catch (UniqueConstraintViolationException $exception) {
             $field = str_contains($exception->errorInfo[2] ?? '', 'messages_eventid_unique') ? 'eventId' : 'uuid';
             throw ValidationException::withMessages([$field => 'This value is already in use.']);
@@ -62,7 +63,7 @@ final class NotificationRecords
             'isDeleted' => 'boolean',
         ])->validate();
 
-        return DB::transaction(function () use ($data, $id): array {
+        $persist = function () use ($data, $id): array {
             $now = now();
             if ($id === null) {
                 $parent = isset($data['message']) ? (int) $data['message'] : null;
@@ -105,7 +106,9 @@ final class NotificationRecords
             }
 
             return Resource::Sending->serialize(Resource::Sending->query()->where('id', $id)->first());
-        }, 3);
+        };
+
+        return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist, 3);
     }
 
     public function delete(Resource $resource, int $id): void

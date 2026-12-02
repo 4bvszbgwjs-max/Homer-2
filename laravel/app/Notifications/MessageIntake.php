@@ -27,8 +27,7 @@ final class MessageIntake
         }
         $validated = Validator::make(['messages' => $messages], $rules)->validate();
 
-        try {
-            return DB::transaction(function () use ($validated): array {
+        $persist = function () use ($validated): array {
                 $result = [];
                 $batch = [];
                 $columns = [];
@@ -63,7 +62,9 @@ final class MessageIntake
                 }
 
                 return $result;
-            }, 3);
+        };
+        try {
+            return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['uuid' => 'The message UUID is already in use.']);
         }

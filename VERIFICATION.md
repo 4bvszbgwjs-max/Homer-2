@@ -6,7 +6,7 @@
 2. **Чистая логика:** jitter ретраев, метки статусов, контракты исправлений (`tests/unit-regression.php`).
 3. **Сборка и шаблоны:** Docker-образ, компиляция Blade (`artisan view:cache`).
 4. **Поведение с БД:** smoke на PostgreSQL 16 и 17, `delivery-regression`, admin-регрессии, SMTP STARTTLS.
-5. **Статический анализ:** PHPStan уровень 5 (пока совещательный).
+5. **Статический анализ:** PHPStan уровень 5 (блокирующий).
 
 ## Локально
 
@@ -46,14 +46,14 @@ Workflow `.github/workflows/laravel.yml` на каждый push в `main` и PR:
 - `composer validate`;
 - `artisan view:cache` (ловит ошибки Blade);
 - `tests/unit-regression.php`;
-- PHPStan (уровень 5, совещательный);
+- PHPStan (уровень 5, блокирующий);
 - `composer audit --locked`;
 - smoke-compose на PostgreSQL 16/17;
 - SMTP STARTTLS-регрессия.
 
 ## Критерии приёмки
 
-- Все шаги CI зелёные (кроме совещательного PHPStan — он не блокирует, но замечания фиксируются).
+- Все шаги CI зелёные, включая PHPStan.
 - `tests/unit-regression.php` — 0 провалов.
 - `git status` чистый, коммит запушен в `main`.
 - Миграции применяются на чистой БД (`migrate --force`).

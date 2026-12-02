@@ -46,9 +46,6 @@ jobs:
         run: docker run --rm --entrypoint php homer-octane:ci tests/unit-regression.php
       - name: Analyze PHP with PHPStan
         if: matrix.postgres == 16
-        # Level 5 is advisory on the first pass: report findings without failing the
-        # build until the existing backlog is folded into phpstan-baseline.neon.
-        continue-on-error: true
         run: >-
           docker run --rm --entrypoint sh homer-octane:ci -ec
           'mkdir /tmp/analysis && cp -R /app/. /tmp/analysis &&

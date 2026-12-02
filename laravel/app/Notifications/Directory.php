@@ -18,8 +18,9 @@ final class Directory
     public function save(Resource $resource, array $input, ?string $key = null): array
     {
         $data = $this->validate($resource, $input, $key === null);
+        $persist = fn (): array => $this->write($resource, $data, $key);
         try {
-            return DB::transaction(fn () => $this->write($resource, $data, $key));
+            return DB::connection()->transactionLevel() > 0 ? $persist() : DB::transaction($persist);
         } catch (UniqueConstraintViolationException) {
             $field = match ($resource) {
                 Resource::Channel => 'code',

@@ -40,6 +40,8 @@ trap cleanup EXIT
     printf 'HOMER_PROVIDER_AMQP_ALLOW_INTAKE_BROKER=true\n'
     if [[ ${HOMER_TEST_SHARED_STATE:-false} == true ]]; then
         printf 'SESSION_DRIVER=database\nCACHE_STORE=database\n'
+    else
+        printf 'SESSION_DRIVER=file\nCACHE_STORE=file\n'
     fi
 } > "$env_file"
 
