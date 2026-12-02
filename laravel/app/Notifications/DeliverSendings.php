@@ -113,11 +113,17 @@ final class DeliverSendings
                     ->where('claimedAt', '<=', $cutoff)
                     ->orWhere(fn ($unclaimed) => $unclaimed->whereNull('claimedAt')->where('updatedAt', '<=', $cutoff))));
         })->orderBy('id')->limit($limit)->get();
-        foreach ($stale as $sending) {
-            $this->finish($sending, $sending->status === 2
-                ? ['status' => 5, 'deliveryError' => 'delivery_outcome_unknown']
-                : ['status' => 6], stale: true);
+        if ($stale->isEmpty()) {
+            return;
         }
+        // One commit for the whole stale batch instead of a commit per row.
+        DB::transaction(function () use ($stale): void {
+            foreach ($stale as $sending) {
+                $this->finish($sending, $sending->status === 2
+                    ? ['status' => 5, 'deliveryError' => 'delivery_outcome_unknown']
+                    : ['status' => 6], stale: true);
+            }
+        }, 3);
     }
 
     private function finish(object $sending, array $changes, bool $stale = false): void

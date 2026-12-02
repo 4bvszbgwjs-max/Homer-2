@@ -159,5 +159,12 @@ check('no inline submit handler remains', ! str_contains($adminView, 'onsubmit='
 check('admin script is external', is_file($root.'/public/admin.js'));
 check('CSP forbids inline scripts', ! str_contains($security, "script-src 'self' 'unsafe-inline'"));
 
+$delivery = $read('app/Notifications/DeliverSendings.php');
+check('stale batch is committed once', str_contains($delivery, 'One commit for the whole stale batch'));
+
+check('metrics channel breakdown is configurable', str_contains($homer, "'metrics_channel_breakdown'"));
+check('backup script exists', is_file($root.'/scripts/backup-postgres.sh'));
+check('compose runs the backup service', str_contains($compose, 'backup-postgres.sh'));
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

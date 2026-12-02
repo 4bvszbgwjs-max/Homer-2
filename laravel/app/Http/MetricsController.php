@@ -29,21 +29,27 @@ final class MetricsController
 
     private function collectMetrics(): string
     {
-        $sendings = DB::select(<<<'SQL'
-            SELECT channels.code AS channel, sendings.status, count(sendings.id) AS total
-            FROM channels
-            LEFT JOIN sendings ON sendings.channel = channels.code
-            GROUP BY GROUPING SETS ((channels.code), (sendings.status))
-            ORDER BY channels.code, sendings.status
-            SQL);
         $channels = [];
         $statuses = [];
-        foreach ($sendings as $row) {
-            if ($row->channel !== null) {
-                $channels[$row->channel] = $row->total;
-            } elseif ($row->status !== null) {
-                $statuses[$row->status] = $row->total;
+        if (config('homer.metrics_channel_breakdown', true)) {
+            $sendings = DB::select(<<<'SQL'
+                SELECT channels.code AS channel, sendings.status, count(sendings.id) AS total
+                FROM channels
+                LEFT JOIN sendings ON sendings.channel = channels.code
+                GROUP BY GROUPING SETS ((channels.code), (sendings.status))
+                ORDER BY channels.code, sendings.status
+                SQL);
+            foreach ($sendings as $row) {
+                if ($row->channel !== null) {
+                    $channels[$row->channel] = $row->total;
+                } elseif ($row->status !== null) {
+                    $statuses[$row->status] = $row->total;
+                }
             }
+        } else {
+            // Skip the per-channel aggregate on large tables and keep the status gauge.
+            $statuses = DB::table('sendings')->select('status')->selectRaw('count(*) as total')
+                ->groupBy('status')->pluck('total', 'status')->all();
         }
         $messages = Resource::Message->query()->select('status')->selectRaw('count(*) as total')
             ->groupBy('status')->pluck('total', 'status')->all();

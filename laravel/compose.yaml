@@ -31,6 +31,7 @@ x-homer: &homer
     HOMER_PURGE_EXPIRED: ${HOMER_PURGE_EXPIRED:-false}
     HOMER_METRICS_CACHE_SECONDS: ${HOMER_METRICS_CACHE_SECONDS:-10}
     HOMER_METRICS_TOKEN: ${HOMER_METRICS_TOKEN:-}
+    HOMER_METRICS_CHANNEL_BREAKDOWN: ${HOMER_METRICS_CHANNEL_BREAKDOWN:-true}
     HOMER_PROVIDER_HTTP_HOSTS: ${HOMER_PROVIDER_HTTP_HOSTS:-}
     HOMER_PROVIDER_SMTP_RELAYS: ${HOMER_PROVIDER_SMTP_RELAYS:-}
     HOMER_PROVIDER_AMQP_BROKERS: ${HOMER_PROVIDER_AMQP_BROKERS:-}
@@ -136,6 +137,28 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  backup:
+    image: ${HOMER_POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: homer
+      PGUSER: homer
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    volumes:
+      - postgres_backups:/backups
+      - ./scripts/backup-postgres.sh:/usr/local/bin/backup-postgres.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do sh /usr/local/bin/backup-postgres.sh; sleep \"$$BACKUP_INTERVAL_SECONDS\"; done"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   rabbitmq_data:
+  postgres_backups:

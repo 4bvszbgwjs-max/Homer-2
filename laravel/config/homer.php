@@ -26,6 +26,7 @@ return [
     'consumer_max_reconnects' => max(0, (int) env('HOMER_CONSUMER_MAX_RECONNECTS', 0)),
     'metrics_cache_seconds' => max(0, (int) env('HOMER_METRICS_CACHE_SECONDS', 10)),
     'metrics_token' => env('HOMER_METRICS_TOKEN'),
+    'metrics_channel_breakdown' => (bool) env('HOMER_METRICS_CHANNEL_BREAKDOWN', true),
     'response_timezone' => env('HOMER_RESPONSE_TIMEZONE', 'Europe/Moscow'),
     'purge_expired' => (bool) env('HOMER_PURGE_EXPIRED', false),
     'provider_smtp_relays' => $parseEndpoints((string) env('HOMER_PROVIDER_SMTP_RELAYS', '')),
