@@ -19,7 +19,7 @@ return new class extends Migration
         foreach (self::INDEXES as $index => $column) {
             $valid = DB::scalar('SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(?)', ['public.'.$index]);
             if ($valid === false) {
-                DB::statement("DROP INDEX CONCURRENTLY public.$index");
+                DB::statement("DROP INDEX CONCURRENTLY IF EXISTS $index");
             }
             DB::statement("CREATE INDEX CONCURRENTLY IF NOT EXISTS $index ON public.eventlog USING gin ($column $schema.gin_trgm_ops)");
         }
@@ -28,7 +28,7 @@ return new class extends Migration
     public function down(): void
     {
         foreach (array_keys(self::INDEXES) as $index) {
-            DB::statement("DROP INDEX CONCURRENTLY IF EXISTS public.$index");
+            DB::statement("DROP INDEX CONCURRENTLY IF EXISTS $index");
         }
     }
 };

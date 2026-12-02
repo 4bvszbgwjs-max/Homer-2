@@ -154,6 +154,15 @@ $indexes = $read('database/migrations/2026_01_14_000000_index_admin_search_and_r
 check('search indexes use trigram', str_contains($indexes, 'gin_trgm_ops'));
 check('audit retention index exists', str_contains($indexes, 'admin_audit_occurred_at_idx'));
 check('claim partial index exists', str_contains($indexes, 'sendings_claim_idx'));
+$indexMigrations = glob($root.'/database/migrations/*.php') ?: [];
+$schemaQualifiedIndexes = [];
+foreach ($indexMigrations as $migrationFile) {
+    $sql = (string) file_get_contents($migrationFile);
+    if (preg_match('/(?:CREATE|DROP) INDEX CONCURRENTLY(?: IF (?:NOT )?EXISTS)? public\./', $sql) === 1) {
+        $schemaQualifiedIndexes[] = basename($migrationFile);
+    }
+}
+check('concurrent index names are not schema-qualified', $schemaQualifiedIndexes === [], implode(', ', $schemaQualifiedIndexes));
 
 $routing = $read('app/Notifications/ScenarioRouting.php');
 check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive'] ?? false"));

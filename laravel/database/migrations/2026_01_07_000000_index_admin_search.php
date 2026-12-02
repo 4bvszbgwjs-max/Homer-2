@@ -35,7 +35,7 @@ return new class extends Migration
                 $valid = DB::scalar('SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(?)', ['public.'.$index]);
                 // An interrupted concurrent build may leave an invalid index that would block retries.
                 if ($valid === false) {
-                    DB::statement("DROP INDEX CONCURRENTLY public.$index");
+                    DB::statement("DROP INDEX CONCURRENTLY IF EXISTS $index");
                 }
                 DB::statement(<<<SQL
                     CREATE INDEX CONCURRENTLY IF NOT EXISTS $index
@@ -49,7 +49,7 @@ return new class extends Migration
     {
         foreach (self::INDEXES as $indexes) {
             foreach (array_keys($indexes) as $index) {
-                DB::statement("DROP INDEX CONCURRENTLY IF EXISTS public.$index");
+                DB::statement("DROP INDEX CONCURRENTLY IF EXISTS $index");
             }
         }
     }
