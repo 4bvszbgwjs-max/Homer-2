@@ -152,6 +152,8 @@ final class AdminController
         $type = Resource::from($resource);
         $format = $request->query('format', 'json');
         abort_unless(in_array($format, ['json', 'csv', 'xlsx'], true), 400);
+        $actor = $request->attributes->get('admin');
+        AdminAccounts::audit($actor->login ?? 'admin', 'export', $type->value, $format, actorId: $actor->id ?? null);
         $filename = "signal-$resource.$format";
         $headers = ['Cache-Control' => 'no-store'];
 

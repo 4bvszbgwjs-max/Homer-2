@@ -155,6 +155,8 @@ check('statuses are a backed enum', str_contains($read('app/Notifications/Status
 check('firebase token cache is invalidated on 401', str_contains($providers, 'provider_http_401'));
 check('HSTS is sent for secure requests', str_contains($read('app/Http/SecurityHeaders.php'), 'Strict-Transport-Security'));
 check('backups are verified and checksummed', str_contains($read('scripts/backup-postgres.sh'), 'pg_restore --list'));
+check('API mutations are audited', str_contains($read('app/Http/AuditApiMutation.php'), 'AdminAccounts::audit'));
+check('admin exports are audited', str_contains($read('app/Http/AdminController.php'), "AdminAccounts::audit(\$actor->login ?? 'admin', 'export'"));
 
 $compose = $read('compose.yaml');
 check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));
