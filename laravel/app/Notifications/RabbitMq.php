@@ -9,6 +9,7 @@ use PDOException;
 use PhpAmqpLib\Connection\AbstractConnection;
 use PhpAmqpLib\Connection\AMQPConnectionConfig;
 use PhpAmqpLib\Connection\AMQPConnectionFactory;
+use PhpAmqpLib\Exception\AMQPExceptionInterface;
 use PhpAmqpLib\Exception\AMQPTimeoutException;
 use PhpAmqpLib\Message\AMQPMessage;
 use PhpAmqpLib\Wire\AMQPTable;
@@ -37,7 +38,7 @@ final class RabbitMq
                 $this->consumeOnce($intake, $url, $exchange, false);
 
                 return;
-            } catch (Throwable $error) {
+            } catch (AMQPExceptionInterface|DeliveryFailure $error) {
                 $attempt++;
                 $delay = min(30, 2 ** min($attempt, 5));
                 logger()->warning('RabbitMQ consumer reconnecting.', [

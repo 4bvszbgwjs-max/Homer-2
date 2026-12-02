@@ -69,6 +69,9 @@ final class ScenarioRouting
     {
         $path = $rule['destinationFieldPath'] ?? '';
         $field = $rule['destinationField'] ?? self::DESTINATION[$sender] ?? '';
+        if ($path === '' && $field === '') {
+            return null;
+        }
         $value = $recipient?->{$field};
         if ($path !== '') {
             $value = $metadata;

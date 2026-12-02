@@ -28,6 +28,10 @@ final class ReadinessController
         if ($url === '') {
             return true;
         }
+        if (! function_exists('fsockopen')) {
+            // The runtime does not expose raw sockets; do not turn readiness into a false alarm.
+            return true;
+        }
 
         $parts = parse_url($url);
         $host = $parts['host'] ?? '';

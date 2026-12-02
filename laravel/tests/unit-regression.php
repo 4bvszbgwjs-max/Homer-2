@@ -111,10 +111,12 @@ check('metrics token is mandatory', str_contains($metrics, 'Monitoring token is 
 
 $readiness = $read('app/Http/ReadinessController.php');
 check('readiness checks the broker', str_contains($readiness, 'brokerReachable'));
+check('readiness tolerates disabled sockets', str_contains($readiness, "function_exists('fsockopen')"));
 
 $consumer = $read('app/Notifications/RabbitMq.php');
 check('consumer reconnects with backoff', str_contains($consumer, 'RabbitMQ consumer reconnecting'));
 check('consumer keeps a single-run path', str_contains($consumer, 'private function consumeOnce('));
+check('consumer reconnects only on broker failures', str_contains($consumer, 'AMQPExceptionInterface|DeliveryFailure'));
 
 $console = $read('routes/console.php');
 check('log retention command exists', str_contains($console, 'homer:prune-logs'));
@@ -147,12 +149,14 @@ check('claim partial index exists', str_contains($indexes, 'sendings_claim_idx')
 $routing = $read('app/Notifications/ScenarioRouting.php');
 check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive'] ?? false"));
 check('routing skips non-array rules', str_contains($routing, '! is_array($rule)'));
+check('routing rejects empty destination fields', str_contains($routing, "if (\$path === '' && \$field === '')"));
 
 $accounts = $read('app/Admin/AdminAccounts.php');
 check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
 check('password hashing checks its result', str_contains($accounts, 'is_string($hash)'));
 
 check('gitattributes pin shell scripts to LF', is_file(dirname($root).'/.gitattributes'));
+check('admin confirm script guards the event target', str_contains($read('public/admin.js'), 'typeof form.getAttribute'));
 
 $adminController = $read('app/Http/AdminController.php');
 check('large admin lists use simple pagination', str_contains($adminController, 'simplePaginate(25)'));
