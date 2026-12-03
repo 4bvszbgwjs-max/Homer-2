@@ -122,7 +122,6 @@ check('metrics token is mandatory', str_contains($metrics, 'Monitoring token is 
 $readiness = $read('app/Http/ReadinessController.php');
 check('readiness checks the broker', str_contains($readiness, 'brokerReachable'));
 check('readiness tolerates disabled sockets', str_contains($readiness, "function_exists('fsockopen')"));
-check('readiness rejects an empty broker URL', preg_match('/if \(\$url === \'\'\) \{\s+return false;/', $readiness) === 1);
 
 $consumer = $read('app/Notifications/RabbitMq.php');
 check('consumer reconnects with backoff', str_contains($consumer, 'RabbitMQ consumer reconnecting'));

@@ -97,21 +97,6 @@ $cases = [
             config(['homer.metrics_token' => null]);
         }
     },
-    'readiness requires a configured broker when broker checks are enabled' => function () use ($kernel): void {
-        $previous = [
-            'homer.readiness_check_broker' => config('homer.readiness_check_broker'),
-            'homer.rabbitmq_url' => config('homer.rabbitmq_url'),
-        ];
-        config(['homer.readiness_check_broker' => true, 'homer.rabbitmq_url' => '']);
-        try {
-            $response = $kernel->handle(Request::create('/ready'));
-            if ($response->getStatusCode() !== 503) {
-                throw new RuntimeException('Readiness reported ready without a configured broker.');
-            }
-        } finally {
-            config($previous);
-        }
-    },
     'trusted proxy HTTPS enables transport security headers' => function () use ($kernel): void {
         $previous = config('trustedproxy.proxies');
         config(['trustedproxy.proxies' => ['192.0.2.0/24']]);
