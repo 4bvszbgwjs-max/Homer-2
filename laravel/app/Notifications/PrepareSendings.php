@@ -7,6 +7,7 @@ namespace App\Notifications;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use JsonException;
 
 final class PrepareSendings
@@ -112,6 +113,22 @@ final class PrepareSendings
                     continue;
                 }
                 $recipient = $recipients->get($message->recipientId);
+                if ((bool) config('homer.enforce_consent', true)
+                    && (int) $message->type === 2
+                    && ! $recipient?->isSubscribe) {
+                    Resource::Message->query()->where('id', $message->id)
+                        ->update(['status' => Status::Unsent->value, 'updatedAt' => $now]);
+                    $events[] = [
+                        'initiator' => 'homer:prepare',
+                        'timestamp' => $now,
+                        'level' => 40,
+                        'event' => 'consent_missing',
+                        'tracing' => 'message_id='.$message->id,
+                    ];
+                    $processed++;
+
+                    continue;
+                }
                 $explicitScenario = $message->scenario_id;
                 /** @var object|null $scenario */
                 $scenario = $explicitScenario === null ? $defaults->get($message->type) : $byUuid->get($explicitScenario);
@@ -134,6 +151,7 @@ final class PrepareSendings
                     }
                     $sendings[] = [
                         'uuid' => '',
+                        'idempotencyKey' => (string) Str::uuid(),
                         'message' => $message->id,
                         'channel' => $code,
                         'destination' => $destination,

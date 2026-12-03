@@ -27,6 +27,7 @@ final class Providers
 
     public function send(string $sender, array $config, object $sending, ?object $message): string
     {
+        $config['idempotencyKey'] = $sending->idempotencyKey ?? null;
         $fallback = (string) Str::uuid();
         $id = match ($sender) {
             'notices' => $this->notices($config, $sending, $message, $fallback),
@@ -302,6 +303,11 @@ final class Providers
             || ! is_array($headers) || array_key_exists('host', array_change_key_case($headers))
             || ! in_array($method, ['GET', 'POST', 'PATCH', 'PUT'], true)) {
             throw new DeliveryFailure('invalid_http_configuration');
+        }
+        $idempotencyKey = $config['idempotencyKey'] ?? null;
+        if (is_string($idempotencyKey) && $idempotencyKey !== ''
+            && ! array_key_exists('idempotency-key', array_change_key_case($headers))) {
+            $headers['Idempotency-Key'] = $idempotencyKey;
         }
 
         $uri = $uri->withHost($host);

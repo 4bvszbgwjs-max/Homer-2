@@ -9,6 +9,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class NotificationRecords
@@ -74,6 +75,7 @@ final class NotificationRecords
                 }
                 $id = Resource::Sending->query()->insertGetId($data + [
                     'uuid' => '',
+                    'idempotencyKey' => (string) Str::uuid(),
                     'expire' => $now->copy()->addDay(),
                     'mustBeSend' => $now,
                     'createdAt' => $now,

@@ -655,6 +655,12 @@ $cases = [
             || DB::table('sendings')->where('channel', $channel)->where('destination', $phone)->count() !== 501) {
             throw new RuntimeException('Batch preparation did not route 501 messages in two updates.');
         }
+        $keys = DB::table('sendings')->where('channel', $channel)->where('destination', $phone)->pluck('idempotencyKey');
+        if ($keys->count() !== 501
+            || $keys->contains(fn ($key) => ! is_string($key) || $key === '')
+            || $keys->unique()->count() !== 501) {
+            throw new RuntimeException('Prepared sendings did not receive unique idempotency keys.');
+        }
     },
     'preparation honors a sendings ceiling' => function () use ($app, $request, $createChannel): void {
         $channel = $createChannel();
@@ -675,6 +681,31 @@ $cases = [
 
         if ($processed !== 1 || $prepared !== 1 || $pending !== 2 || $sendings !== 1) {
             throw new RuntimeException('Preparation exceeded its sendings ceiling or reported the wrong count.');
+        }
+    },
+    'consent blocks promotional messages without subscription' => function () use ($app, $request, $createChannel): void {
+        $channel = $createChannel();
+        $blockedPhone = Str::random(16);
+        $request('POST', 'recipient', ['phone' => $blockedPhone, 'isSubscribe' => false], 201);
+        $blocked = $request('POST', 'message', [
+            'recipientId' => $blockedPhone, 'channels' => [$channel], 'type' => 2,
+        ], 200)['data'][0];
+
+        $allowedPhone = Str::random(16);
+        $request('POST', 'recipient', ['phone' => $allowedPhone, 'isSubscribe' => true], 201);
+        $allowed = $request('POST', 'message', [
+            'recipientId' => $allowedPhone, 'channels' => [$channel], 'type' => 2,
+        ], 200)['data'][0];
+
+        $app->make(PrepareSendings::class)->batch(100);
+
+        $stored = DB::table('messages')->where('id', $blocked['id'])->first();
+        if ((int) $stored->status !== 4
+            || DB::table('sendings')->where('message', $blocked['id'])->exists()
+            || ! DB::table('eventlog')->where('tracing', 'message_id='.$blocked['id'])
+                ->where('event', 'consent_missing')->exists()
+            || ! DB::table('sendings')->where('message', $allowed['id'])->where('channel', $channel)->exists()) {
+            throw new RuntimeException('Consent policy did not separate promotional recipients.');
         }
     },
     'database rejects invalid sending statuses' => function () use ($createChannel): void {
