@@ -799,6 +799,10 @@ $cases = [
                 throw new RuntimeException('Unexpected Prometheus metric: '.$sample);
             }
         }
+        if (! str_contains($body, 'homer_sendings_ready_age_seconds')
+            || ! str_contains($body, 'homer_sendings_failed_24h')) {
+            throw new RuntimeException('Queue age or failure metrics are missing.');
+        }
         DB::table('sendings')->where('id', $sending['id'])->update(['status' => 4]);
         try {
             if ($scrape()->getContent() !== $body) {

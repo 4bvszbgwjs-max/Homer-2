@@ -55,10 +55,33 @@ final class MetricsController
         }
         $messages = Resource::Message->query()->select('status')->selectRaw('count(*) as total')
             ->groupBy('status')->pluck('total', 'status')->all();
+        $ages = [];
+        foreach (DB::select(<<<'SQL'
+            SELECT channel, max(extract(epoch from (now() - "mustBeSend"))) AS age
+            FROM sendings
+            WHERE NOT "isDeleted" AND status IN (0, 1) AND destination <> ''
+                AND expire > now() AND "mustBeSend" <= now()
+                AND ("retryAt" IS NULL OR "retryAt" <= now())
+            GROUP BY channel
+            SQL) as $row) {
+            $ages[$row->channel] = (int) round((float) $row->age);
+        }
+        $failures = [];
+        foreach (DB::select(<<<'SQL'
+            SELECT channel, count(*) AS total
+            FROM sendings
+            WHERE NOT "isDeleted" AND status IN (4, 5) AND "deliveryError" IS NOT NULL
+                AND "updatedAt" >= now() - interval '24 hours'
+            GROUP BY channel
+            SQL) as $row) {
+            $failures[$row->channel] = (int) $row->total;
+        }
 
         return $this->gauge('homer_messages_statistics', 'Statistics of messages by statuses', 'Status', $this->statusCounts($messages))
             .$this->gauge('homer_sendings_statistics_status', 'Statistics of sendings by statuses and type of channels', 'Status', $this->statusCounts($statuses))
-            .$this->gauge('homer_sendings_statistics_channel', 'Statistics of sendings by statuses and type of channels', 'Channel', $channels);
+            .$this->gauge('homer_sendings_statistics_channel', 'Statistics of sendings by statuses and type of channels', 'Channel', $channels)
+            .$this->gauge('homer_sendings_ready_age_seconds', 'Age of the oldest ready sending by channel', 'Channel', $ages)
+            .$this->gauge('homer_sendings_failed_24h', 'Undelivered or unsent sendings in the last 24 hours', 'Channel', $failures);
     }
 
     private function statusCounts(array $counts): array

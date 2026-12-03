@@ -167,6 +167,11 @@ final class AdminController
         $type = Resource::from($resource);
         $format = $request->query('format', 'json');
         abort_unless(in_array($format, ['json', 'csv', 'xlsx'], true), 400);
+        try {
+            $sheets->assertExportable($type);
+        } catch (ValidationException $exception) {
+            return redirect()->route('admin.directory', ['resource' => $resource])->withErrors($exception->errors());
+        }
         $actor = $request->attributes->get('admin');
         AdminAccounts::audit($actor->login ?? 'admin', 'export', $type->value, $format, actorId: $actor->id ?? null);
         $filename = "signal-$resource.$format";

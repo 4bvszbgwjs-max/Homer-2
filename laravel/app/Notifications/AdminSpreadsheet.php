@@ -86,6 +86,16 @@ final class AdminSpreadsheet
         }
     }
 
+    public function assertExportable(Resource $resource): void
+    {
+        $max = max(1, (int) config('homer.export_max_rows', 10_000));
+        if ($resource->query()->count() > $max) {
+            throw ValidationException::withMessages([
+                'export' => "Слишком много записей для синхронного экспорта: максимум {$max}.",
+            ]);
+        }
+    }
+
     public function writeCsv(Resource $resource): void
     {
         $output = fopen('php://output', 'wb');
