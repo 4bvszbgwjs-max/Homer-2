@@ -9,6 +9,7 @@ use App\Admin\SecurityPolicy;
 use App\Notifications\AdminSpreadsheet;
 use App\Notifications\AdminTransfer;
 use App\Notifications\Directory;
+use App\Notifications\ExportJobs;
 use App\Notifications\Resource;
 use App\Notifications\ScenarioRouting;
 use Illuminate\Contracts\View\View;
@@ -199,6 +200,40 @@ final class AdminController
             }
             echo "\n]\n";
         }, $filename, $headers + ['Content-Type' => 'application/json; charset=utf-8']);
+    }
+
+    public function exportAsync(Request $request, ExportJobs $exports, string $resource): RedirectResponse
+    {
+        $type = Resource::from($resource);
+        $format = (string) $request->input('format', 'xlsx');
+        abort_unless(in_array($format, ['json', 'csv', 'xlsx'], true), 400);
+        $actor = $request->attributes->get('admin');
+        $id = $exports->enqueue($type, $format, (string) ($actor->login ?? 'admin'));
+
+        return redirect()->route('admin.directory', ['resource' => $resource])
+            ->with('status', "Экспорт #{$id} поставлен в очередь.")
+            ->with('export_download', route('admin.export.download', ['id' => $id]));
+    }
+
+    public function downloadExport(ExportJobs $exports, int $id): SymfonyResponse
+    {
+        $job = $exports->ready($id);
+        abort_if($job === null, 404);
+        $path = (string) ($job['path'] ?? '');
+        $dir = (string) config('homer.export_dir', storage_path('app/exports'));
+        $real = realpath($path);
+        $root = realpath($dir);
+        if ($real === false || $root === false || ! str_starts_with($real, $root.DIRECTORY_SEPARATOR)) {
+            abort(404);
+        }
+        $name = basename($real);
+        $mime = match (pathinfo($name, PATHINFO_EXTENSION)) {
+            'csv' => 'text/csv; charset=utf-8',
+            'xlsx' => AdminSpreadsheet::XLSX_TYPE,
+            default => 'application/json',
+        };
+
+        return response()->download($real, $name, ['Content-Type' => $mime])->deleteFileAfterSend();
     }
 
     public function import(Request $request, AdminTransfer $transfer, AdminSpreadsheet $sheets, string $resource): RedirectResponse

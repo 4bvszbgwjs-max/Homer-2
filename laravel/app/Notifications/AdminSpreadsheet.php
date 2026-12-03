@@ -99,18 +99,24 @@ final class AdminSpreadsheet
     public function writeCsv(Resource $resource): void
     {
         $output = fopen('php://output', 'wb');
+        if ($output === false) {
+            throw new \RuntimeException('export_file_unwritable');
+        }
         try {
-            fwrite($output, "\xEF\xBB\xBF");
-            foreach ($this->rows($resource) as $row) {
-                fputcsv($output, array_map(static function ($value): string {
-                    if (is_bool($value)) {
-                        return $value ? 'true' : 'false';
-                    }
-                    $text = (string) $value;
+            $this->writeCsvRows($resource, $output);
+        } finally {
+            fclose($output);
+        }
+    }
 
-                    return is_string($value) && preg_match(self::CSV_ESCAPE, $text) ? "'".$text : $text;
-                }, $row), escape: '');
-            }
+    public function writeCsvTo(Resource $resource, string $path): void
+    {
+        $output = fopen($path, 'wb');
+        if ($output === false) {
+            throw new \RuntimeException('export_file_unwritable');
+        }
+        try {
+            $this->writeCsvRows($resource, $output);
         } finally {
             fclose($output);
         }
@@ -172,6 +178,24 @@ final class AdminSpreadsheet
 
                 return is_array($value) || is_object($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : $value;
             }, $columns);
+        }
+    }
+
+    private function writeCsvRows(Resource $resource, mixed $output): void
+    {
+        if (! is_resource($output)) {
+            throw new \RuntimeException('export_stream_invalid');
+        }
+        fwrite($output, "\xEF\xBB\xBF");
+        foreach ($this->rows($resource) as $row) {
+            fputcsv($output, array_map(static function ($value): string {
+                if (is_bool($value)) {
+                    return $value ? 'true' : 'false';
+                }
+                $text = (string) $value;
+
+                return is_string($value) && preg_match(self::CSV_ESCAPE, $text) ? "'".$text : $text;
+            }, $row), escape: '');
         }
     }
 

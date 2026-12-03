@@ -1,6 +1,7 @@
 <?php
 
 use App\Notifications\DeliverSendings;
+use App\Notifications\ExportJobs;
 use App\Notifications\MessageIntake;
 use App\Notifications\PrepareSendings;
 use App\Notifications\PurgeExpired;
@@ -21,6 +22,19 @@ Artisan::command('homer:prepare {--limit=100}', function (PrepareSendings $prepa
 
     return 0;
 })->purpose('Prepare sendings for a batch of new messages');
+
+Artisan::command('homer:exports {--limit=5}', function (ExportJobs $exports): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('The export limit must be between 1 and 100.');
+
+        return 1;
+    }
+
+    $this->info('Processed exports: '.$exports->batch($limit));
+
+    return 0;
+})->purpose('Process queued asynchronous exports');
 
 Artisan::command('homer:consume {--once}', function (RabbitMq $rabbit, MessageIntake $intake): int {
     $url = config('homer.rabbitmq_url');
@@ -57,6 +71,7 @@ Artisan::command('homer:deliver {--limit=100}', function (DeliverSendings $deliv
 
 Schedule::command('homer:prepare')->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
 Schedule::command('homer:deliver --limit='.(int) config('homer.deliver_batch'))->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
+Schedule::command('homer:exports --limit=5')->everyMinute()->withoutOverlapping(5)->onOneServer();
 
 Artisan::command('homer:purge-expired {--limit=1000} {--dry-run : Count eligible messages without deleting them}', function (PurgeExpired $purge): int {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);

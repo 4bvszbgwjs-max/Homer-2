@@ -67,6 +67,9 @@
     @if (session('status'))
         <p class="alert success" role="status">{{ session('status') }}</p>
     @endif
+    @if (session('export_download'))
+        <p><a class="button" href="{{ session('export_download') }}">Скачать готовый экспорт</a></p>
+    @endif
 
     @if (!$workspace)
         <section class="card login-card">
@@ -134,6 +137,11 @@
                                 @endforeach
                             </nav>
                         </details>
+                        <form method="post" action="{{ route('admin.export.async', $params) }}">
+                            @csrf
+                            <input type="hidden" name="format" value="xlsx">
+                            <button class="button" type="submit">XLSX в очереди</button>
+                        </form>
                         @if (!$readonly)
                             <details class="file-menu">
                                 <summary class="button">Импорт</summary>

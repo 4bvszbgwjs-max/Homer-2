@@ -1,5 +1,7 @@
 x-homer: &homer
   image: ${HOMER_IMAGE:-homer-octane:local}
+  volumes:
+    - exports_data:/data/exports
   environment:
     APP_NAME: Авторусь Сигнал
     APP_ENV: ${APP_ENV:-production}
@@ -45,6 +47,7 @@ x-homer: &homer
     HOMER_PROVIDER_BREAKER_COOLDOWN: ${HOMER_PROVIDER_BREAKER_COOLDOWN:-60}
     HOMER_ENFORCE_CONSENT: ${HOMER_ENFORCE_CONSENT:-true}
     HOMER_EXPORT_MAX_ROWS: ${HOMER_EXPORT_MAX_ROWS:-10000}
+    HOMER_EXPORT_DIR: /data/exports
     HOMER_READINESS_CHECK_BROKER: ${HOMER_READINESS_CHECK_BROKER:-true}
     HOMER_CONSUMER_MAX_RECONNECTS: ${HOMER_CONSUMER_MAX_RECONNECTS:-0}
     SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
@@ -169,6 +172,7 @@ services:
         condition: service_healthy
 
 volumes:
+  exports_data:
   postgres_data:
   rabbitmq_data:
   postgres_backups:

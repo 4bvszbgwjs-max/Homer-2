@@ -730,6 +730,22 @@ $cases = [
             }
         }
     },
+    'asynchronous export writes a file' => function () use ($app): void {
+        $id = DB::table('export_jobs')->insertGetId([
+            'resource' => 'channel',
+            'format' => 'json',
+            'status' => 'queued',
+            'requestedBy' => 'regression',
+            'createdAt' => now(),
+        ]);
+        $handled = $app->make(App\Notifications\ExportJobs::class)->batch(1);
+        $job = DB::table('export_jobs')->find($id);
+        if ($handled !== 1 || $job === null || $job->status !== 'ready'
+            || ! is_string($job->path) || ! is_file($job->path)) {
+            throw new RuntimeException('The asynchronous export did not produce a ready file.');
+        }
+        @unlink($job->path);
+    },
     'provider circuit breaker opens and resets' => function () use ($app): void {
         $channel = 'circuit-'.Str::lower(Str::random(8));
         $settings = ['homer.provider_breaker_threshold', 'homer.provider_breaker_cooldown'];

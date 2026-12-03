@@ -29,6 +29,7 @@ return [
     'provider_breaker_cooldown' => max(1, (int) env('HOMER_PROVIDER_BREAKER_COOLDOWN', 60)),
     'enforce_consent' => (bool) env('HOMER_ENFORCE_CONSENT', true),
     'export_max_rows' => max(1, (int) env('HOMER_EXPORT_MAX_ROWS', 10_000)),
+    'export_dir' => env('HOMER_EXPORT_DIR', storage_path('app/exports')),
     'readiness_check_broker' => (bool) env('HOMER_READINESS_CHECK_BROKER', true),
     'consumer_max_reconnects' => max(0, (int) env('HOMER_CONSUMER_MAX_RECONNECTS', 0)),
     'metrics_cache_seconds' => max(0, (int) env('HOMER_METRICS_CACHE_SECONDS', 10)),
