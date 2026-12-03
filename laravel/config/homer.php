@@ -15,6 +15,7 @@ $parseEndpoints = static function (string $value): array {
 return [
     'api_token' => env('HOMER_API_TOKEN'),
     'callback_api_token' => env('HOMER_CALLBACK_API_TOKEN'),
+    'callback_secret' => env('HOMER_CALLBACK_SECRET'),
     'allow_legacy_admin' => (bool) env('HOMER_ALLOW_LEGACY_ADMIN', false),
     'rate_limit_api' => max(0, (int) env('HOMER_API_RATE_LIMIT', 600)),
     'rate_limit_callback' => max(0, (int) env('HOMER_CALLBACK_RATE_LIMIT', 600)),

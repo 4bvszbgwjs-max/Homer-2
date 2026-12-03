@@ -353,5 +353,26 @@ if (is_file($integrityMigration)) {
     check('default scenario uniqueness exists', str_contains($integrity, 'scenarios_default_message_type_idx'));
 }
 
+echo "Test 6: callback signature and replay guards\n";
+$callbackSignature = $load('app/Http/CallbackSignature.php')
+    && method_exists(App\Http\CallbackSignature::class, 'expected')
+    && method_exists(App\Http\CallbackSignature::class, 'verify');
+check('callback signature helper exists', $callbackSignature);
+if ($callbackSignature) {
+    $timestamp = '1700000000';
+    $body = '{"items":[]}';
+    $signature = App\Http\CallbackSignature::expected('fixture-secret', $timestamp, $body);
+    check('signature is HMAC-SHA256', str_starts_with($signature, 'sha256='));
+    check('valid signature is accepted', App\Http\CallbackSignature::verify(
+        'fixture-secret', $timestamp, $body, $signature, 1_700_000_010,
+    ));
+    check('tampered body is rejected', ! App\Http\CallbackSignature::verify(
+        'fixture-secret', $timestamp, $body.'x', $signature, 1_700_000_010,
+    ));
+    check('stale timestamp is rejected', ! App\Http\CallbackSignature::verify(
+        'fixture-secret', $timestamp, $body, $signature, 1_700_000_400,
+    ));
+}
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

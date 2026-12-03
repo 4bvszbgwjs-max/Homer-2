@@ -699,6 +699,27 @@ $cases = [
             }
         }
     },
+    'signed callback rejects replay and tampering' => function () use ($kernel, $callbackToken): void {
+        config(['homer.callback_secret' => 'callback-fixture-secret']);
+        $body = '{"items":[]}';
+        $timestamp = (string) time();
+        $signature = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, 'callback-fixture-secret');
+        $send = function (string $payload, string $signature, string $timestamp) use ($kernel, $callbackToken): int {
+            return $kernel->handle(Request::create('/api/v1/sending/status', 'PATCH', server: [
+                'HTTP_AUTHORIZATION' => 'Bearer '.$callbackToken,
+                'HTTP_ACCEPT' => 'application/json',
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_CALLBACK_TIMESTAMP' => $timestamp,
+                'HTTP_X_CALLBACK_SIGNATURE' => $signature,
+            ], content: $payload))->getStatusCode();
+        };
+
+        if ($send($body, $signature, $timestamp) !== 200
+            || $send($body, $signature, $timestamp) !== 401
+            || $send($body.'x', $signature, $timestamp) !== 401) {
+            throw new RuntimeException('Callback signature or replay protection failed.');
+        }
+    },
     'metrics include empty channels and every status' => function () use ($kernel, $request, $createChannel): void {
         config(['homer.metrics_token' => 'monitor-fixture']);
         $scrape = fn () => $kernel->handle(Request::create('/metrics', server: ['HTTP_AUTHORIZATION' => 'Bearer monitor-fixture']));

@@ -3,12 +3,15 @@
 use App\Http\DirectoryController;
 use App\Http\NotificationController;
 use App\Http\NotificationRecordsController;
+use App\Http\VerifyCallbackSignature;
 use Illuminate\Support\Facades\Route;
 
 Route::post('message', [NotificationController::class, 'createMessage']);
 Route::patch('message/bulk/remove', [NotificationController::class, 'removeMessages']);
 Route::patch('sending/bulk/remove', [NotificationController::class, 'removeSendings']);
-Route::patch('sending/status', [NotificationController::class, 'updateSendingStatus'])->name('sending.status');
+Route::patch('sending/status', [NotificationController::class, 'updateSendingStatus'])
+    ->middleware(VerifyCallbackSignature::class)
+    ->name('sending.status');
 
 Route::get('{resource}', [NotificationController::class, 'index'])
     ->whereIn('resource', ['channel', 'message', 'recipient', 'scenario', 'sending', 'eventlog']);
