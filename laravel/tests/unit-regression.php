@@ -330,5 +330,28 @@ if ($callbackStatus) {
     check('unknown callback status is rejected', App\Http\CallbackStatus::map('bogus') === null);
 }
 
+echo "Test 5: retry and persistence guards\n";
+$retryAfter = $load('app/Notifications/ProviderRetryAfter.php')
+    && method_exists(App\Notifications\ProviderRetryAfter::class, 'seconds');
+check('provider retry-after parser exists', $retryAfter);
+if ($retryAfter) {
+    check('numeric Retry-After is parsed', App\Notifications\ProviderRetryAfter::seconds('120') === 120);
+    check('Retry-After is capped at one hour', App\Notifications\ProviderRetryAfter::seconds('99999') === 3600);
+    check('HTTP-date Retry-After is parsed', App\Notifications\ProviderRetryAfter::seconds(
+        gmdate('D, d M Y H:i:s \G\M\T', 1_700_000_060),
+        1_700_000_000,
+    ) === 60);
+    check('invalid Retry-After is ignored', App\Notifications\ProviderRetryAfter::seconds('not-a-date') === null);
+}
+
+$integrityMigration = $root.'/database/migrations/2026_01_15_000000_add_data_integrity_constraints.php';
+check('data integrity migration exists', is_file($integrityMigration));
+if (is_file($integrityMigration)) {
+    $integrity = (string) file_get_contents($integrityMigration);
+    check('message status check exists', str_contains($integrity, 'messages_status_check'));
+    check('sending status check exists', str_contains($integrity, 'sendings_status_check'));
+    check('default scenario uniqueness exists', str_contains($integrity, 'scenarios_default_message_type_idx'));
+}
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

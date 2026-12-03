@@ -25,7 +25,7 @@ final class AppServiceProvider extends ServiceProvider
             $bucket = $request->routeIs('sending.status') ? 'callback' : 'api';
             $authorized = ApiAccess::isAuthorized($request);
             $limit = config('homer.rate_limit_'.($authorized ? $bucket : 'unauthenticated'));
-            $access = $authorized ? 'authorized' : 'rejected';
+            $access = $authorized ? 'token:'.hash('sha256', (string) $request->bearerToken()) : 'rejected';
 
             return $limit === 0 ? Limit::none() : Limit::perMinute($limit)->by($bucket.':'.$access.':'.$request->ip());
         });

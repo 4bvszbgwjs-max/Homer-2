@@ -325,7 +325,11 @@ final class Providers
         }
 
         if ($response->status() === 429) {
-            throw new DeliveryFailure('provider_rate_limited', retry: true);
+            throw new DeliveryFailure(
+                'provider_rate_limited',
+                retry: true,
+                retryAfter: ProviderRetryAfter::seconds($response->header('Retry-After')),
+            );
         }
         if (! $response->successful()) {
             throw new DeliveryFailure('provider_http_'.$response->status(), uncertain: $response->serverError());

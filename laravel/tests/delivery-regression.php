@@ -7,6 +7,7 @@ use App\Notifications\ProviderDns;
 use App\Notifications\ProviderHttpEndpoint;
 use App\Notifications\Providers;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request as ProviderRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -674,6 +675,28 @@ $cases = [
 
         if ($processed !== 1 || $prepared !== 1 || $pending !== 2 || $sendings !== 1) {
             throw new RuntimeException('Preparation exceeded its sendings ceiling or reported the wrong count.');
+        }
+    },
+    'database rejects invalid sending statuses' => function () use ($createChannel): void {
+        $channel = $createChannel();
+        try {
+            DB::table('sendings')->insert([
+                'uuid' => 'integrity-status-fixture',
+                'expire' => now()->addHour(),
+                'mustBeSend' => now(),
+                'subject' => 'Integrity check',
+                'content' => 'Integrity check',
+                'destination' => 'synthetic-recipient',
+                'channel' => $channel,
+                'status' => 99,
+                'createdAt' => now(),
+                'updatedAt' => now(),
+            ]);
+            throw new RuntimeException('The database accepted an invalid sending status.');
+        } catch (QueryException $error) {
+            if (! str_contains($error->getMessage(), 'sendings_status_check')) {
+                throw $error;
+            }
         }
     },
     'metrics include empty channels and every status' => function () use ($kernel, $request, $createChannel): void {

@@ -54,9 +54,10 @@ final class DeliverSendings
                 $result = ['uuid' => $uuid, 'status' => Status::Sent->value, 'deliveryError' => null];
             } catch (DeliveryFailure $error) {
                 $retry = $error->retry && $sending->attempts < self::MAX_ATTEMPTS;
+                $delay = $error->retryAfter ?? $this->retryDelay($sending->attempts);
                 $result = [
                     'status' => $retry ? Status::Ready->value : ($error->uncertain ? Status::Undelivered->value : Status::Unsent->value),
-                    'retryAt' => $retry ? now()->addSeconds($this->retryDelay($sending->attempts)) : null,
+                    'retryAt' => $retry ? now()->addSeconds($delay) : null,
                     'deliveryError' => $error->getMessage(),
                 ];
             } catch (Throwable $error) {
