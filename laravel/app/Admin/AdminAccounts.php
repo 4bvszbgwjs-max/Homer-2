@@ -45,7 +45,8 @@ final class AdminAccounts
         $hash = config('homer.admin_password_hash');
         $signature = $request->session()->get('homer_admin');
         if (is_string($hash) && $hash !== '' && is_string($signature)
-            && hash_equals(hash('sha256', $hash), $signature) && ! $this->requiresLogin()) {
+            && hash_equals(hash('sha256', $hash), $signature) && ! $this->requiresLogin()
+            && $this->legacyLoginAllowed()) {
             return (object) ['login' => 'legacy', 'role' => 'admin'];
         }
 
@@ -55,6 +56,9 @@ final class AdminAccounts
     public function authenticate(Request $request, ?string $login, string $password): bool
     {
         if (! $this->requiresLogin()) {
+            if (! $this->legacyLoginAllowed()) {
+                return false;
+            }
             $hash = config('homer.admin_password_hash');
             if (! is_string($hash) || $hash === '' || ! password_verify($password, $hash)) {
                 return false;
@@ -144,5 +148,13 @@ final class AdminAccounts
     private function signature(object $account): string
     {
         return hash('sha256', $account->session_version);
+    }
+
+    private function legacyLoginAllowed(): bool
+    {
+        return SecurityPolicy::legacyAdminAllowed(
+            (string) app()->environment(),
+            (bool) config('homer.allow_legacy_admin'),
+        );
     }
 }

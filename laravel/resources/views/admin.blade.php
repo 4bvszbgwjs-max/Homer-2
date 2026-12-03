@@ -72,6 +72,12 @@
         <section class="card login-card">
             <h1>{{ config('homer_admin.brand') }}</h1>
             <p>Управление уведомлениями</p>
+            @if ($legacyDisabled ?? false)
+                <p class="alert error" role="alert">
+                    Вход по общему паролю отключён. Создайте личную учётную запись командой
+                    <code>php artisan signal:admin-create &lt;login&gt;</code>.
+                </p>
+            @else
             <form method="post" action="{{ route('admin.authenticate') }}">
                 @csrf
                 @if ($requiresLogin ?? false)
@@ -82,6 +88,7 @@
                 <input type="password" name="password" id="password" autocomplete="current-password" required @if(!($requiresLogin ?? false)) autofocus @endif>
                 <button class="button primary" type="submit">Войти</button>
             </form>
+            @endif
         </section>
     @elseif (isset($panel))
         @include('admin.panels')

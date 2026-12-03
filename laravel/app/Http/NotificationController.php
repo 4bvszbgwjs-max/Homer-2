@@ -8,7 +8,6 @@ use App\Notifications\DeliverSendings;
 use App\Notifications\MessageIntake;
 use App\Notifications\NotificationRecords;
 use App\Notifications\Resource;
-use App\Notifications\Status;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,13 +111,6 @@ final class NotificationController
 
     public function updateSendingStatus(Request $request, NotificationRecords $records): JsonResponse
     {
-        $statuses = [
-            'sent' => Status::Sent->value,
-            'sending' => Status::Sent->value,
-            'unsent' => Status::Unsent->value,
-            'undelivered' => Status::Undelivered->value,
-            'delivered' => Status::Delivered->value,
-        ];
         $items = $this->payload($request);
         foreach ($items as $key => $item) {
             $item = array_change_key_case($item, CASE_LOWER);
@@ -126,7 +118,7 @@ final class NotificationController
             $items[$key] = [
                 'uuid' => $item['uuid'] ?? $item['messageuuid'] ?? null,
                 'channel' => $item['channel'] ?? null,
-                'status' => is_string($status) ? ($statuses[strtolower($status)] ?? $status) : $status,
+                'status' => is_string($status) ? (CallbackStatus::map($status) ?? $status) : $status,
             ];
         }
         $validated = Validator::make(['items' => $items], [

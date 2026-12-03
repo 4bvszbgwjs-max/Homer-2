@@ -796,13 +796,14 @@ $cases = [
             throw new RuntimeException('Provider connection was not pinned to the validated address.');
         }
         foreach ([
-            [['url' => 'http://127.0.0.1/'], 'provider_host_not_allowed'],
-            [['url' => 'http://different.provider.invalid/'], 'provider_host_not_allowed'],
-            [['url' => 'http://private.provider.invalid/'], 'provider_address_not_allowed'],
-            [['url' => 'http://mixed.provider.invalid/'], 'provider_address_not_allowed'],
-            [['url' => 'http://metadata.provider.invalid/'], 'provider_address_not_allowed'],
-            [['url' => 'http://ipv6.provider.invalid/'], 'provider_address_not_allowed'],
-            [['url' => 'http://multicast.provider.invalid/'], 'provider_address_not_allowed'],
+            [['url' => 'https://127.0.0.1/'], 'provider_host_not_allowed'],
+            [['url' => 'https://different.provider.invalid/'], 'provider_host_not_allowed'],
+            [['url' => 'https://private.provider.invalid/'], 'provider_address_not_allowed'],
+            [['url' => 'https://mixed.provider.invalid/'], 'provider_address_not_allowed'],
+            [['url' => 'https://metadata.provider.invalid/'], 'provider_address_not_allowed'],
+            [['url' => 'https://ipv6.provider.invalid/'], 'provider_address_not_allowed'],
+            [['url' => 'https://multicast.provider.invalid/'], 'provider_address_not_allowed'],
+            [['url' => 'http://public.provider.invalid/'], 'insecure_provider_url'],
             [['url' => $sms, 'headers' => ['hOsT' => 'different.provider.invalid']], 'invalid_http_configuration'],
         ] as [$config, $code]) {
             try {
@@ -925,6 +926,19 @@ $cases = [
         }
         if ($dns->addresses('3fff:1000::1', trustedBroker: true) !== ['[3fff:1000::1]']) {
             throw new RuntimeException('The documentation range mask exceeded /20.');
+        }
+    },
+    'malformed message payload is quarantined' => function () use ($request, $app): void {
+        $message = $request('POST', 'message', ['recipientId' => 'synthetic-payload', 'channels' => []], 200)['data'][0];
+        DB::statement('update messages set channels = ?::jsonb where id = ?', ['"broken"', $message['id']]);
+
+        $app->make(PrepareSendings::class)->batch(10);
+
+        $stored = DB::table('messages')->where('id', $message['id'])->first();
+        if ((int) $stored->status !== 4
+            || ! DB::table('eventlog')->where('tracing', 'message_id='.$message['id'])
+                ->where('event', 'message_payload_invalid_channels')->exists()) {
+            throw new RuntimeException('A malformed message payload was not quarantined.');
         }
     },
     'expiry preview and cleanup' => function () use ($request, $createChannel): void {

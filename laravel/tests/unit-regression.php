@@ -246,5 +246,86 @@ check('metrics channel breakdown is configurable', str_contains($homer, "'metric
 check('backup script exists', is_file($root.'/scripts/backup-postgres.sh'));
 check('compose runs the backup service', str_contains($compose, 'backup-postgres.sh'));
 
+echo "Test 4: security and payload guards\n";
+$load = static function (string $relative) use ($root): bool {
+    $path = $root.'/'.$relative;
+    if (! is_file($path)) {
+        return false;
+    }
+    require_once $path;
+
+    return true;
+};
+
+$providerUrl = $load('app/Notifications/DeliveryFailure.php')
+    && $load('app/Notifications/ProviderUrl.php')
+    && method_exists(App\Notifications\ProviderUrl::class, 'assertSecure');
+check('provider URL guard exists', $providerUrl);
+if ($providerUrl) {
+    $httpRejected = false;
+    try {
+        App\Notifications\ProviderUrl::assertSecure('http://public.provider.invalid/');
+    } catch (App\Notifications\DeliveryFailure $error) {
+        $httpRejected = $error->getMessage() === 'insecure_provider_url';
+    }
+    check('HTTP provider URL is rejected', $httpRejected);
+
+    $httpsAccepted = true;
+    try {
+        App\Notifications\ProviderUrl::assertSecure('https://public.provider.invalid/');
+    } catch (App\Notifications\DeliveryFailure) {
+        $httpsAccepted = false;
+    }
+    check('HTTPS provider URL is accepted', $httpsAccepted);
+}
+
+$messagePayload = $load('app/Notifications/InvalidMessagePayload.php')
+    && $load('app/Notifications/MessagePayload.php')
+    && method_exists(App\Notifications\MessagePayload::class, 'channels')
+    && method_exists(App\Notifications\MessagePayload::class, 'metadata');
+check('message payload guard exists', $messagePayload);
+if ($messagePayload) {
+    check('channel list payload is accepted', App\Notifications\MessagePayload::channels('["sms","email"]') === ['sms', 'email']);
+    check('metadata object payload is accepted', App\Notifications\MessagePayload::metadata('{"campaignId":42}') === ['campaignId' => 42]);
+
+    $objectChannelsRejected = false;
+    try {
+        App\Notifications\MessagePayload::channels('{"sms":true}');
+    } catch (App\Notifications\InvalidMessagePayload $error) {
+        $objectChannelsRejected = $error->field === 'channels';
+    }
+    check('non-list channels are rejected', $objectChannelsRejected);
+
+    $scalarMetadataRejected = false;
+    try {
+        App\Notifications\MessagePayload::metadata('"text"');
+    } catch (App\Notifications\InvalidMessagePayload $error) {
+        $scalarMetadataRejected = $error->field === 'metadata';
+    }
+    check('non-object metadata is rejected', $scalarMetadataRejected);
+}
+
+$securityPolicy = $load('app/Admin/SecurityPolicy.php')
+    && method_exists(App\Admin\SecurityPolicy::class, 'legacyAdminAllowed')
+    && method_exists(App\Admin\SecurityPolicy::class, 'secureSessionCookie');
+check('security policy exists', $securityPolicy);
+if ($securityPolicy) {
+    check('legacy admin is denied in production', ! App\Admin\SecurityPolicy::legacyAdminAllowed('production', false));
+    check('legacy admin can be explicitly allowed', App\Admin\SecurityPolicy::legacyAdminAllowed('production', true));
+    check('legacy admin remains available locally', App\Admin\SecurityPolicy::legacyAdminAllowed('local', false));
+    check('secure cookie defaults on in production', App\Admin\SecurityPolicy::secureSessionCookie(null, 'production'));
+    check('explicit insecure cookie is preserved', ! App\Admin\SecurityPolicy::secureSessionCookie(false, 'production'));
+    check('secure cookie stays off locally', ! App\Admin\SecurityPolicy::secureSessionCookie(null, 'local'));
+}
+
+$callbackStatus = $load('app/Notifications/Status.php')
+    && $load('app/Http/CallbackStatus.php')
+    && method_exists(App\Http\CallbackStatus::class, 'map');
+check('callback status map exists', $callbackStatus);
+if ($callbackStatus) {
+    check('legacy sending callback maps to sent', App\Http\CallbackStatus::map('sending') === 3);
+    check('unknown callback status is rejected', App\Http\CallbackStatus::map('bogus') === null);
+}
+
 echo "\n".($failures === 0 ? "PASS" : "FAIL").": {$checks} checks, {$failures} failures\n";
 exit($failures === 0 ? 0 : 1);

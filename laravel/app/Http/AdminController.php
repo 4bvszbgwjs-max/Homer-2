@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Admin\AdminAccounts;
+use App\Admin\SecurityPolicy;
 use App\Notifications\AdminSpreadsheet;
 use App\Notifications\AdminTransfer;
 use App\Notifications\Directory;
@@ -26,9 +27,20 @@ final class AdminController
 
     public function login(Request $request, AdminAccounts $accounts): View|RedirectResponse
     {
-        return $accounts->identity($request) !== null
-            ? redirect()->route('admin.directory', ['resource' => 'channel'])
-            : view('admin', ['resource' => null, 'requiresLogin' => $accounts->requiresLogin()]);
+        if ($accounts->identity($request) !== null) {
+            return redirect()->route('admin.directory', ['resource' => 'channel']);
+        }
+
+        $requiresLogin = $accounts->requiresLogin();
+
+        return view('admin', [
+            'resource' => null,
+            'requiresLogin' => $requiresLogin,
+            'legacyDisabled' => ! $requiresLogin && ! SecurityPolicy::legacyAdminAllowed(
+                (string) app()->environment(),
+                (bool) config('homer.allow_legacy_admin'),
+            ),
+        ]);
     }
 
     public function authenticate(Request $request, AdminAccounts $accounts): RedirectResponse

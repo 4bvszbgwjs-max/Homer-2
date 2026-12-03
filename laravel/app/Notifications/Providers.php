@@ -293,11 +293,12 @@ final class Providers
 
     private function http(array $config, string $url, array|object $data, string $default, array $query = []): Response
     {
+        ProviderUrl::assertSecure($url);
         $uri = new Uri($url);
         $method = strtoupper($config['method'] ?? $default);
         $host = rtrim($uri->getHost(), '.');
         $headers = $config['headers'] ?? [];
-        if (! in_array($uri->getScheme(), ['http', 'https'], true) || $host === ''
+        if (strtolower($uri->getScheme()) !== 'https' || $host === ''
             || ! is_array($headers) || array_key_exists('host', array_change_key_case($headers))
             || ! in_array($method, ['GET', 'POST', 'PATCH', 'PUT'], true)) {
             throw new DeliveryFailure('invalid_http_configuration');

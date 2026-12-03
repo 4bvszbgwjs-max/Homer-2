@@ -225,6 +225,16 @@ final class Directory
         };
         Validator::make($config, $rules)->validate();
 
+        if (is_string($config['url'] ?? null) && $config['url'] !== '') {
+            $scheme = strtolower((string) parse_url($config['url'], PHP_URL_SCHEME));
+            $allowed = $sender === 'notices' ? ['https', 'amqp', 'amqps'] : ['https'];
+            if (! in_array($scheme, $allowed, true)) {
+                throw ValidationException::withMessages([
+                    'config' => 'URL канала должен использовать HTTPS (для notices допустимы AMQP/AMQPS).',
+                ]);
+            }
+        }
+
         if ($sender === 'builtinEmail' && ($config['user'] ?? '') !== ''
             && (! is_string($config['password'] ?? null) || $config['password'] === '')) {
             throw ValidationException::withMessages(['config' => 'Заполните обязательные настройки канала: password.']);

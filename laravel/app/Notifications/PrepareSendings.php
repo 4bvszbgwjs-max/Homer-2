@@ -67,8 +67,27 @@ final class PrepareSendings
                 }
             }
             $requestedChannels = [];
+            $metadataByMessage = [];
+            $invalidMessages = [];
+            $events = [];
             foreach ($active as $message) {
-                $channels = json_decode($message->channels, true, flags: JSON_THROW_ON_ERROR);
+                try {
+                    $channels = MessagePayload::channels((string) $message->channels);
+                    $metadataByMessage[$message->id] = MessagePayload::metadata((string) $message->metadata);
+                } catch (InvalidMessagePayload $error) {
+                    $invalidMessages[$message->id] = true;
+                    Resource::Message->query()->where('id', $message->id)
+                        ->update(['status' => Status::Unsent->value, 'updatedAt' => $now]);
+                    $events[] = [
+                        'initiator' => 'homer:prepare',
+                        'timestamp' => $now,
+                        'level' => 40,
+                        'event' => 'message_payload_invalid_'.$error->field,
+                        'tracing' => 'message_id='.$message->id,
+                    ];
+
+                    continue;
+                }
                 $requestedChannels[$message->id] = $channels;
                 foreach ($channels as $code) {
                     $codes[$code] = true;
@@ -83,14 +102,16 @@ final class PrepareSendings
 
             $sendings = [];
             $prepared = [];
-            $events = [];
             foreach ($active as $message) {
+                if (isset($invalidMessages[$message->id])) {
+                    continue;
+                }
                 $recipient = $recipients->get($message->recipientId);
                 $explicitScenario = $message->scenario_id;
                 /** @var object|null $scenario */
                 $scenario = $explicitScenario === null ? $defaults->get($message->type) : $byUuid->get($explicitScenario);
                 [$first, $every] = $scenarioRules[$scenario?->uuid] ?? [[], []];
-                $metadata = (array) json_decode($message->metadata, true, flags: JSON_THROW_ON_ERROR);
+                $metadata = $metadataByMessage[$message->id] ?? [];
                 $rules = $this->routing->selectChannels($first, $every, $recipient, $available, $metadata);
                 $channels = $scenario === null && $explicitScenario === null
                     ? $requestedChannels[$message->id]
