@@ -1,5 +1,907 @@
 parameters:
-    # Regenerate once vendor/ is available:
-    #   vendor/bin/phpstan analyse --generate-baseline
-    # until then the CI analysis step is advisory and does not block the build.
-    ignoreErrors: []
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property object\:\:\$session_version\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Admin/AdminAccounts.php
+
+		-
+			message: '#^Method App\\Admin\\AdminAccounts\:\:save\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Admin/AdminAccounts.php
+
+		-
+			message: '#^Cannot access property \$role on object\|null\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/AdminAccess.php
+
+		-
+			message: '#^Method App\\Http\\AdminAccess\:\:handle\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/AdminAccess.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$attempts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$deliveryError\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$retryAt\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Cannot call method get\(\) on array\<Illuminate\\Http\\UploadedFile\>\|Illuminate\\Http\\UploadedFile\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Cannot call method getClientOriginalExtension\(\) on array\<Illuminate\\Http\\UploadedFile\>\|Illuminate\\Http\\UploadedFile\|null\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Cannot call method getPathname\(\) on array\<Illuminate\\Http\\UploadedFile\>\|Illuminate\\Http\\UploadedFile\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Method App\\Http\\AdminController\:\:formData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Method App\\Http\\AdminController\:\:invalidForm\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Method App\\Http\\AdminController\:\:present\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Method App\\Http\\AdminController\:\:scenarioChannels\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Method App\\Http\\AdminController\:\:scenarioInput\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Parameter \#1 \$body of static method App\\Http\\JsonPayload\:\:objects\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Parameter \#4 \$reference of static method App\\Admin\\AdminAccounts\:\:audit\(\) expects string\|null, array\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Part \$format \(array\|string\|null\) of encapsed string cannot be cast to string\.$#'
+			identifier: encapsedStringPart.nonString
+			count: 1
+			path: app/Http/AdminController.php
+
+		-
+			message: '#^Method App\\Http\\AdminWorkspaceController\:\:accountId\(\) should return int\|null but returns int\<1, max\>\|false\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/AdminWorkspaceController.php
+
+		-
+			message: '#^Cannot cast object\|string to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: app/Http/AuditApiMutation.php
+
+		-
+			message: '#^Method App\\Http\\DirectoryController\:\:object\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/DirectoryController.php
+
+		-
+			message: '#^Method App\\Http\\DirectoryController\:\:respond\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/DirectoryController.php
+
+		-
+			message: '#^Method App\\Http\\JsonPayload\:\:object\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/JsonPayload.php
+
+		-
+			message: '#^Method App\\Http\\JsonPayload\:\:objects\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/JsonPayload.php
+
+		-
+			message: '#^Method App\\Http\\MetricsController\:\:__invoke\(\) should return Symfony\\Component\\HttpFoundation\\Response but returns Illuminate\\Contracts\\Routing\\ResponseFactory\|Illuminate\\Http\\Response\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/MetricsController.php
+
+		-
+			message: '#^Method App\\Http\\MetricsController\:\:gauge\(\) has parameter \$counts with no value type specified in iterable type iterable\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/MetricsController.php
+
+		-
+			message: '#^Method App\\Http\\MetricsController\:\:statusCounts\(\) has parameter \$counts with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/MetricsController.php
+
+		-
+			message: '#^Method App\\Http\\MetricsController\:\:statusCounts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/MetricsController.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$message\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Method App\\Http\\NotificationController\:\:payload\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Method App\\Http\\NotificationController\:\:validatedKeys\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Parameter \#1 \$data of static method Illuminate\\Support\\Facades\\Validator\:\:make\(\) expects array, array\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Parameter \#1 \$row of method App\\Notifications\\Resource\:\:serialize\(\) expects object, stdClass\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/NotificationController.php
+
+		-
+			message: '#^Method App\\Http\\NotificationRecordsController\:\:id\(\) should return int but returns int\<1, max\>\|false\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/NotificationRecordsController.php
+
+		-
+			message: '#^Method App\\Http\\NotificationRecordsController\:\:respond\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/NotificationRecordsController.php
+
+		-
+			message: '#^Method App\\Http\\OpenApiController\:\:input\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/OpenApiController.php
+
+		-
+			message: '#^Method App\\Http\\OpenApiController\:\:operation\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/OpenApiController.php
+
+		-
+			message: '#^Method App\\Http\\OpenApiController\:\:operation\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/OpenApiController.php
+
+		-
+			message: '#^Method App\\Http\\OpenApiController\:\:operation\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/OpenApiController.php
+
+		-
+			message: '#^Cannot cast array\|string\|null to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: app/Http/VerifyCallbackSignature.php
+
+		-
+			message: '#^Method App\\Notifications\\AdminSpreadsheet\:\:columns\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Method App\\Notifications\\AdminSpreadsheet\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Method App\\Notifications\\AdminSpreadsheet\:\:read\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function substr_count expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fgetcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fputcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fread expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fseek expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function ftell expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fwrite expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function rewind expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#2 \$length of function fread expects int\<1, max\>, int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Parameter \#2 \$offset of function fseek expects int, int\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Notifications/AdminSpreadsheet.php
+
+		-
+			message: '#^Method App\\Notifications\\AdminTransfer\:\:import\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/AdminTransfer.php
+
+		-
+			message: '#^Method App\\Notifications\\AdminTransfer\:\:save\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/AdminTransfer.php
+
+		-
+			message: '#^Method App\\Notifications\\AdminTransfer\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/AdminTransfer.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$attempts\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$channel\.$#'
+			identifier: property.notFound
+			count: 6
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$claimedAt\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$expire\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$message\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$updatedAt\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Method App\\Notifications\\DeliverSendings\:\:finish\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Method App\\Notifications\\DeliverSendings\:\:refreshMessages\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/DeliverSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$messageType\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Cannot access property \$messageType on object\|null\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:activeChannels\(\) has parameter \$rules with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:activeChannels\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:save\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:scenarioDraft\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:scenarioDraft\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:upsertRecipients\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:upsertRecipients\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:validate\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:validate\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:validateChannelConfiguration\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:write\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\Directory\:\:write\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Directory.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:create\(\) has parameter \$messages with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:create\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:insertBatch\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:insertBatch\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:insertBatch\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:rules\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Method App\\Notifications\\MessageIntake\:\:validateMetadata\(\) has parameter \$message with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/MessageIntake.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$message\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Cannot access property \$claimed on stdClass\|null\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:lockIdleSendings\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:lockMessages\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:lockMessages\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:saveSending\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:saveSending\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:updateMessage\(\) has parameter \$input with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Method App\\Notifications\\NotificationRecords\:\:updateMessage\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Parameter \#1 \$row of method App\\Notifications\\Resource\:\:serialize\(\) expects object, stdClass\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Notifications/NotificationRecords.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$messageType\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/PrepareSendings.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$uuid\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/PrepareSendings.php
+
+		-
+			message: '#^Method App\\Notifications\\PrepareSendings\:\:missingReason\(\) has parameter \$channels with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/PrepareSendings.php
+
+		-
+			message: '#^Method App\\Notifications\\ProviderAmqpEndpoint\:\:addresses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ProviderAmqpEndpoint.php
+
+		-
+			message: '#^Cannot access offset 0 on string\|false\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Notifications/ProviderDns.php
+
+		-
+			message: '#^Cannot access offset 2 on string\|false\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Notifications/ProviderDns.php
+
+		-
+			message: '#^Method App\\Notifications\\ProviderDns\:\:addresses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ProviderDns.php
+
+		-
+			message: '#^Method App\\Notifications\\ProviderDns\:\:resolve\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ProviderDns.php
+
+		-
+			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Notifications/ProviderDns.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Notifications/ProviderDns.php
+
+		-
+			message: '#^Method App\\Notifications\\ProviderHttpEndpoint\:\:options\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ProviderHttpEndpoint.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$content\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$createdAt\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$destination\.$#'
+			identifier: property.notFound
+			count: 7
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$metadata\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$recipientId\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$subject\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$tags\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$uuid\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:firebase\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:firebaseCacheKey\(\) has parameter \$account with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:firebaseToken\(\) has parameter \$account with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:http\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:http\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:http\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:notices\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:requestFirebaseToken\(\) has parameter \$account with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:required\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:retailRocket\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:send\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:sms\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:smtp\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Method App\\Notifications\\Providers\:\:telegram\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Providers.php
+
+		-
+			message: '#^Cannot access offset ''host'' on array\{scheme\?\: string, host\?\: string, port\?\: int\<0, 65535\>, user\?\: string, pass\?\: string, path\?\: string, query\?\: string, fragment\?\: string\}\|false\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Notifications/RabbitMq.php
+
+		-
+			message: '#^Cannot call method basic_cancel\(\) on PhpAmqpLib\\Channel\\AMQPChannel\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Notifications/RabbitMq.php
+
+		-
+			message: '#^Method App\\Notifications\\RabbitMq\:\:forwardIntake\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/RabbitMq.php
+
+		-
+			message: '#^Method App\\Notifications\\RabbitMq\:\:process\(\) has parameter \$retryQueues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/RabbitMq.php
+
+		-
+			message: '#^Method App\\Notifications\\RabbitMq\:\:publish\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/RabbitMq.php
+
+		-
+			message: '#^Method App\\Notifications\\Resource\:\:dates\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Resource.php
+
+		-
+			message: '#^Method App\\Notifications\\Resource\:\:filters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Resource.php
+
+		-
+			message: '#^Method App\\Notifications\\Resource\:\:serialize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/Resource.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:destination\(\) has parameter \$metadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:destination\(\) has parameter \$rule with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:matches\(\) has parameter \$rule with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:selectChannels\(\) has parameter \$available with generic class Illuminate\\Support\\Collection but does not specify its types\: TKey, TValue$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:selectChannels\(\) has parameter \$every with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:selectChannels\(\) has parameter \$first with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:selectChannels\(\) has parameter \$metadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php
+
+		-
+			message: '#^Method App\\Notifications\\ScenarioRouting\:\:selectChannels\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Notifications/ScenarioRouting.php

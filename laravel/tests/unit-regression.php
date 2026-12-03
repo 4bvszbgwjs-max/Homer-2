@@ -104,7 +104,7 @@ check('security headers middleware is registered', str_contains($bootstrap, 'Sec
 check('security headers middleware exists', is_file($root.'/app/Http/SecurityHeaders.php'));
 
 $phpstan = $read('phpstan.neon');
-check('phpstan level is 5', str_contains($phpstan, 'level: 5'));
+check('phpstan level is 8', str_contains($phpstan, 'level: 8'));
 
 $homer = $read('config/homer.php');
 check('response timezone is configurable', str_contains($homer, "'response_timezone'"));
