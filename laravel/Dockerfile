@@ -13,8 +13,9 @@ RUN --mount=type=secret,id=composer_ca \
     composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader && \
     cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php && \
     groupadd --gid 10001 app && useradd --uid 10001 --gid app --create-home app && \
+    mkdir -p /data/exports && \
     chmod -R a+rX /app && \
-    chown -R app:app storage bootstrap/cache /config/caddy /data/caddy
+    chown -R app:app storage bootstrap/cache /config/caddy /data
 
 USER app
 

@@ -82,7 +82,11 @@ final class PrepareSendings
                     $invalidMessages[$message->id] = true;
                     $processed++;
                     Resource::Message->query()->where('id', $message->id)
-                        ->update(['status' => Status::Unsent->value, 'updatedAt' => $now]);
+                        ->update([
+                            'status' => Status::Unsent->value,
+                            'channels' => DB::raw("'[]'::jsonb"),
+                            'updatedAt' => $now,
+                        ]);
                     $events[] = [
                         'initiator' => 'homer:prepare',
                         'timestamp' => $now,

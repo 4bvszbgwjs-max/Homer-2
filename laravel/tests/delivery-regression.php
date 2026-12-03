@@ -771,7 +771,7 @@ $cases = [
     },
     'signed callback rejects replay and tampering' => function () use ($kernel, $callbackToken): void {
         config(['homer.callback_secret' => 'callback-fixture-secret']);
-        $body = '{"items":[]}';
+        $body = '[]';
         $timestamp = (string) time();
         $signature = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, 'callback-fixture-secret');
         $send = function (string $payload, string $signature, string $timestamp) use ($kernel, $callbackToken): int {
