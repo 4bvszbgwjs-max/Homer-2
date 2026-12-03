@@ -37,8 +37,11 @@ final class JsonPayload
 
     public static function singleObject(string $body): stdClass
     {
-        $items = self::objects($body);
         if (! str_starts_with(ltrim($body), '{')) {
+            throw ValidationException::withMessages(['body' => 'Expected a JSON object.']);
+        }
+        $items = self::objects($body);
+        if ($items === []) {
             throw ValidationException::withMessages(['body' => 'Expected a JSON object.']);
         }
 

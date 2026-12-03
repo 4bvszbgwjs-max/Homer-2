@@ -56,7 +56,7 @@ final class Providers
             ...($perSending && $message !== null ? ['messageUuid' => $message->uuid] : []),
             'subject' => $sending->subject,
             'content' => $sending->content,
-            'recipientId' => $message->recipientId ?? $sending->destination,
+            'recipientId' => filled($message?->recipientId) ? $message->recipientId : $sending->destination,
             ...($message ? [
                 'type' => $message->type,
                 'tags' => json_decode($message->tags, flags: JSON_THROW_ON_ERROR),

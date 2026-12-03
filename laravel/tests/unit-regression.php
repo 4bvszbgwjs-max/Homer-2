@@ -97,6 +97,7 @@ check('message delete still guards claimed sendings', str_contains($records, '$t
 $providers = $read('app/Notifications/Providers.php');
 check('firebase token is cached', str_contains($providers, 'Cache::remember($this->firebaseCacheKey($account), 3300'));
 check('firebase token request is split out', str_contains($providers, 'private function requestFirebaseToken('));
+check('notices falls back to the sending destination', str_contains($providers, 'filled($message?->recipientId)'));
 
 $bootstrap = $read('bootstrap/app.php');
 check('security headers middleware is registered', str_contains($bootstrap, 'SecurityHeaders::class'));
@@ -121,6 +122,7 @@ check('metrics token is mandatory', str_contains($metrics, 'Monitoring token is 
 $readiness = $read('app/Http/ReadinessController.php');
 check('readiness checks the broker', str_contains($readiness, 'brokerReachable'));
 check('readiness tolerates disabled sockets', str_contains($readiness, "function_exists('fsockopen')"));
+check('readiness rejects an empty broker URL', preg_match('/if \(\$url === \'\'\) \{\s+return false;/', $readiness) === 1);
 
 $consumer = $read('app/Notifications/RabbitMq.php');
 check('consumer reconnects with backoff', str_contains($consumer, 'RabbitMQ consumer reconnecting'));
@@ -184,6 +186,7 @@ $routing = $read('app/Notifications/ScenarioRouting.php');
 check('routing tolerates legacy rules', str_contains($routing, "\$rule['isActive'] ?? false"));
 check('routing skips non-array rules', str_contains($routing, '! is_array($rule)'));
 check('routing rejects empty destination fields', str_contains($routing, "if (\$path === '' && \$field === '')"));
+check('routing trims destinations', str_contains($routing, '$value = trim((string) $value);'));
 
 $accounts = $read('app/Admin/AdminAccounts.php');
 check('password hashing prefers argon2id', str_contains($accounts, 'PASSWORD_ARGON2ID'));
@@ -218,6 +221,17 @@ check('local verify script exists', is_file($root.'/scripts/verify.sh'));
 
 $adminController = $read('app/Http/AdminController.php');
 check('large admin lists use simple pagination', str_contains($adminController, 'simplePaginate(25)'));
+check('admin search escapes LIKE wildcards', str_contains($adminController, 'addcslashes'));
+
+$jsonPayload = $read('app/Http/JsonPayload.php');
+check('empty JSON arrays are rejected as objects', str_contains($jsonPayload, 'if ($items === [])'));
+$notificationController = $read('app/Http/NotificationController.php');
+check('provider callbacks require a status', ! str_contains($notificationController, '?? Status::Delivered->value'));
+$trustedProxies = $read('app/Http/TrustedProxies.php');
+check('trusted proxies include forwarded proto', str_contains($trustedProxies, 'HEADER_X_FORWARDED_PROTO'));
+$openapi = $read('app/Http/OpenApiController.php');
+check('openapi paths have no trailing slash', ! str_contains($openapi, "'/ping/'")
+    && ! str_contains($openapi, "'/api/v1/sending/status/'"));
 
 $adminView = $read('resources/views/admin.blade.php');
 check('pagination tolerates a simple paginator', str_contains($adminView, "method_exists(\$rows, 'lastPage')"));

@@ -55,9 +55,10 @@ final class AdminController
         $query = $type->query()->orderByDesc($type->key());
         $search = $request->query('search');
         if (is_string($search) && $search !== '') {
-            $query->where(function ($filter) use ($resource, $search): void {
+            $term = '%'.addcslashes(mb_substr($search, 0, 200), '\\%_').'%';
+            $query->where(function ($filter) use ($resource, $term): void {
                 foreach (self::SEARCH[$resource] as $field) {
-                    $filter->orWhereLike($field, '%'.mb_substr($search, 0, 200).'%');
+                    $filter->orWhereLike($field, $term);
                 }
             });
         }

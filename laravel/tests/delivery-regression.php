@@ -97,6 +97,36 @@ $cases = [
             config(['homer.metrics_token' => null]);
         }
     },
+    'readiness requires a configured broker when broker checks are enabled' => function () use ($kernel): void {
+        $previous = [
+            'homer.readiness_check_broker' => config('homer.readiness_check_broker'),
+            'homer.rabbitmq_url' => config('homer.rabbitmq_url'),
+        ];
+        config(['homer.readiness_check_broker' => true, 'homer.rabbitmq_url' => '']);
+        try {
+            $response = $kernel->handle(Request::create('/ready'));
+            if ($response->getStatusCode() !== 503) {
+                throw new RuntimeException('Readiness reported ready without a configured broker.');
+            }
+        } finally {
+            config($previous);
+        }
+    },
+    'trusted proxy HTTPS enables transport security headers' => function () use ($kernel): void {
+        $previous = config('trustedproxy.proxies');
+        config(['trustedproxy.proxies' => ['192.0.2.0/24']]);
+        try {
+            $response = $kernel->handle(Request::create('/ping', server: [
+                'REMOTE_ADDR' => '192.0.2.128',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+            ]));
+            if ($response->headers->get('Strict-Transport-Security') === null) {
+                throw new RuntimeException('A trusted HTTPS proxy did not enable HSTS.');
+            }
+        } finally {
+            config(['trustedproxy.proxies' => $previous]);
+        }
+    },
     'message intake batches inserts and reports duplicate events' => function () use ($request): void {
         $rows = array_map(fn (int $i) => ['eventId' => 'bulk.review.'.$i, 'subject' => 'Fixture'], range(1, 501));
         DB::flushQueryLog();
@@ -251,6 +281,8 @@ $cases = [
         $sending = $request('POST', 'sending', ['channel' => $channel, 'content' => 'Synthetic'], 201)['data'];
         $request('PATCH', 'sending/'.$sending['id'], ['status' => 3], 400);
         $request('PUT', 'sending/'.$sending['id'], ['channel' => $channel, 'content' => 'Synthetic', 'status' => 3], 400);
+        $request('POST', 'sending', [], 400);
+        $request('PATCH', 'sending/'.$sending['id'], [], 400);
         $request('PATCH', 'sending/status', ['uuid' => 'synthetic', 'status' => 'delivered'], 401, credential: $token);
         $request('GET', 'message?limit=1', [], 401, credential: $callbackToken);
         config(['homer.callback_api_token' => $token]);
@@ -290,6 +322,10 @@ $cases = [
         (clone $row)->update(['status' => 3, 'claimedAt' => null]);
         foreach ([0, 1, 2] as $queueStatus) {
             $request('PATCH', 'sending/status', ['uuid' => $providerId, 'status' => $queueStatus], 400);
+        }
+        $request('PATCH', 'sending/status', ['uuid' => $providerId], 400);
+        if ((int) (clone $row)->value('status') !== 3) {
+            throw new RuntimeException('A callback without a status changed the sending.');
         }
         $request('PATCH', 'sending/status', [
             ['uuid' => $providerId, 'status' => 'delivered'],
@@ -728,6 +764,16 @@ $cases = [
             || Http::recorded(fn (ProviderRequest $call) => $call->url() === $notices
                 && ($call[0]['uuid'] ?? null) === $firstId && ($call[0]['messageUuid'] ?? null) === $message->uuid)->count() !== 2) {
             throw new RuntimeException('Notices sending IDs are not stable or broke legacy correlation.');
+        }
+        $emptyRecipient = (object) ['uuid' => (string) Str::uuid(), 'recipientId' => '', 'type' => 0, 'tags' => '[]', 'metadata' => '{}'];
+        $providers->send('notices', $noticeConfig, $first, $emptyRecipient);
+        if (Http::recorded(fn (ProviderRequest $call) => $call->url() === $notices
+            && ($call[0]['recipientId'] ?? null) === $first->destination)->count() !== 1) {
+            throw new RuntimeException('Notices did not fall back to the sending destination for an empty recipientId.');
+        }
+        $routing = $app->make(App\Notifications\ScenarioRouting::class);
+        if ($routing->destination(['email' => '  user@example.invalid  '], null, ['destinationFieldPath' => 'email'], 'builtinEmail') !== 'user@example.invalid') {
+            throw new RuntimeException('Scenario destinations were not trimmed.');
         }
         foreach (['smsIdgtl' => $sms, 'pushFirebase' => $push] as $sender => $url) {
             $providers->send($sender, ['url' => $url], $sample, null);

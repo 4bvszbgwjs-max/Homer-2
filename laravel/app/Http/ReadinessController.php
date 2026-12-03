@@ -28,7 +28,7 @@ final class ReadinessController
     private function brokerReachable(string $url): bool
     {
         if ($url === '') {
-            return true;
+            return false;
         }
         if (! function_exists('fsockopen')) {
             // The runtime does not expose raw sockets; do not turn readiness into a false alarm.

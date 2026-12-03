@@ -22,8 +22,8 @@ final class OpenApiController
         $ping = $this->operation('getPing', 200);
         $ping['security'] = [];
         $paths = [
-            '/ping/' => ['get' => $ping],
-            '/ready/' => ['get' => [
+            '/ping' => ['get' => $ping],
+            '/ready' => ['get' => [
                 'operationId' => 'getReadiness',
                 'security' => [],
                 'responses' => [
@@ -41,10 +41,10 @@ final class OpenApiController
             ]],
         ];
         foreach (['channel', 'message', 'recipient', 'scenario', 'sending', 'eventlog'] as $resource) {
-            $base = '/api/v1/'.$resource.'/';
+            $base = '/api/v1/'.$resource;
             $id = $resource === 'channel' ? 'code' : 'id';
             $paths[$base]['get'] = [...$this->operation('list_'.$resource, 200), 'parameters' => $pagination];
-            $detail = $base.'{'.$id.'}/';
+            $detail = $base.'/{'.$id.'}';
             $paths[$detail] = [
                 'parameters' => [[
                     'name' => $id, 'in' => 'path', 'required' => true,
@@ -91,13 +91,13 @@ final class OpenApiController
             'recipient/bulk/upsert' => 'upsert_recipients',
             'recipient/list/phone' => 'list_recipient_phones',
         ] as $path => $operation) {
-            $paths['/api/v1/'.$path.'/']['patch'] = $this->operation(
+            $paths['/api/v1/'.$path]['patch'] = $this->operation(
                 $operation, 200, $operation === 'list_recipient_phones' ? null : $singleOrBatch, [409],
             );
         }
-        $paths['/api/v1/sending/status/']['patch']['description'] =
+        $paths['/api/v1/sending/status']['patch']['description'] =
             'Accepts provider statuses 3 through 8. The legacy sending alias maps to sent (3). Queue statuses 0 through 2 are rejected.';
-        $paths['/api/v1/sending/status/']['patch']['security'] = [['callbackBearerAuth' => []]];
+        $paths['/api/v1/sending/status']['patch']['security'] = [['callbackBearerAuth' => []]];
 
         return response()->json([
             'openapi' => '3.0.3',

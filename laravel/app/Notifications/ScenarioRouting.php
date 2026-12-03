@@ -82,10 +82,11 @@ final class ScenarioRouting
             }
         }
 
-        if ((! is_string($value) && ! is_int($value)) || trim((string) $value) === '' || mb_strlen((string) $value) > 200) {
+        if (! is_string($value) && ! is_int($value)) {
             return null;
         }
+        $value = trim((string) $value);
 
-        return (string) $value;
+        return $value === '' || mb_strlen($value) > 200 ? null : $value;
     }
 }

@@ -122,7 +122,7 @@ final class NotificationController
         $items = $this->payload($request);
         foreach ($items as $key => $item) {
             $item = array_change_key_case($item, CASE_LOWER);
-            $status = $item['status'] ?? Status::Delivered->value;
+            $status = $item['status'] ?? null;
             $items[$key] = [
                 'uuid' => $item['uuid'] ?? $item['messageuuid'] ?? null,
                 'channel' => $item['channel'] ?? null,
