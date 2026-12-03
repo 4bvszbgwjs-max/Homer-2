@@ -655,6 +655,27 @@ $cases = [
             throw new RuntimeException('Batch preparation did not route 501 messages in two updates.');
         }
     },
+    'preparation honors a sendings ceiling' => function () use ($app, $request, $createChannel): void {
+        $channel = $createChannel();
+        $phone = Str::random(16);
+        $request('POST', 'recipient', ['phone' => $phone], 201);
+        DB::insert(<<<'SQL'
+            INSERT INTO messages (uuid, "eventId", expire, "mustBeSend", "recipientId", type,
+                                  channels, tags, metadata, "createdAt", "updatedAt")
+            SELECT gen_random_uuid(), 'ceiling-regression-' || n, now() + interval '1 day', now(), ?, NULL,
+                   CAST(? AS jsonb), '[]', '{}', now(), now()
+            FROM generate_series(1, 3) AS n
+            SQL, [$phone, json_encode([$channel], JSON_THROW_ON_ERROR)]);
+
+        $processed = $app->make(PrepareSendings::class)->batch(10, 1);
+        $prepared = DB::table('messages')->where('recipientId', $phone)->where('status', '<>', 0)->count();
+        $pending = DB::table('messages')->where('recipientId', $phone)->where('status', 0)->count();
+        $sendings = DB::table('sendings')->where('channel', $channel)->where('destination', $phone)->count();
+
+        if ($processed !== 1 || $prepared !== 1 || $pending !== 2 || $sendings !== 1) {
+            throw new RuntimeException('Preparation exceeded its sendings ceiling or reported the wrong count.');
+        }
+    },
     'metrics include empty channels and every status' => function () use ($kernel, $request, $createChannel): void {
         config(['homer.metrics_token' => 'monitor-fixture']);
         $scrape = fn () => $kernel->handle(Request::create('/metrics', server: ['HTTP_AUTHORIZATION' => 'Bearer monitor-fixture']));

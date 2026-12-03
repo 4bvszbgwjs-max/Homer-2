@@ -245,6 +245,9 @@ check('stale batch is committed once', str_contains($delivery, 'One commit for t
 check('metrics channel breakdown is configurable', str_contains($homer, "'metrics_channel_breakdown'"));
 check('backup script exists', is_file($root.'/scripts/backup-postgres.sh'));
 check('compose runs the backup service', str_contains($compose, 'backup-postgres.sh'));
+check('scheduled workers are single-server', substr_count($console, '->onOneServer()') >= 3);
+check('prepare sendings limit is configurable', str_contains($homer, "'prepare_sendings_limit'"));
+check('compose forwards prepare sendings limit', str_contains($compose, 'HOMER_PREPARE_SENDINGS_LIMIT'));
 
 echo "Test 4: security and payload guards\n";
 $load = static function (string $relative) use ($root): bool {

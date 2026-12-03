@@ -13,9 +13,11 @@ final class PrepareSendings
 {
     public function __construct(private readonly ScenarioRouting $routing) {}
 
-    public function batch(int $limit): int
+    public function batch(int $limit, ?int $sendingsLimit = null): int
     {
-        return DB::transaction(function () use ($limit): int {
+        $sendingsLimit = max(1, $sendingsLimit ?? (int) config('homer.prepare_sendings_limit', 5000));
+
+        return DB::transaction(function () use ($limit, $sendingsLimit): int {
             $now = now();
             $messages = Resource::Message->query()
                 ->where('status', Status::New->value)->where('isDeleted', false)
@@ -29,8 +31,9 @@ final class PrepareSendings
                 Resource::Message->query()->whereIn('id', $expired->pluck('id'))
                     ->update(['status' => Status::Expired->value, 'updatedAt' => $now]);
             }
+            $processed = $expired->count();
             if ($active->isEmpty()) {
-                return $messages->count();
+                return $processed;
             }
 
             $recipients = Resource::Recipient->query()
@@ -76,6 +79,7 @@ final class PrepareSendings
                     $metadataByMessage[$message->id] = MessagePayload::metadata((string) $message->metadata);
                 } catch (InvalidMessagePayload $error) {
                     $invalidMessages[$message->id] = true;
+                    $processed++;
                     Resource::Message->query()->where('id', $message->id)
                         ->update(['status' => Status::Unsent->value, 'updatedAt' => $now]);
                     $events[] = [
@@ -102,6 +106,7 @@ final class PrepareSendings
 
             $sendings = [];
             $prepared = [];
+            $createdTotal = 0;
             foreach ($active as $message) {
                 if (isset($invalidMessages[$message->id])) {
                     continue;
@@ -163,6 +168,11 @@ final class PrepareSendings
                     'scenario_id' => $explicitScenario ?? $scenario->uuid ?? null,
                     'type' => $scenario ? $scenario->messageType : $message->type,
                 ];
+                $processed++;
+                $createdTotal += $created;
+                if ($createdTotal >= $sendingsLimit) {
+                    break;
+                }
             }
 
             if ($sendings !== []) {
@@ -190,7 +200,7 @@ final class PrepareSendings
                 Resource::EventLog->query()->insert($events);
             }
 
-            return $messages->count();
+            return $processed;
         }, 3);
     }
 
