@@ -16,12 +16,14 @@
     "scripts": {
         "post-autoload-dump": ["@php artisan package:discover --ansi"],
         "test": "php tests/unit-regression.php",
+        "test:unit": "phpunit",
         "analyse": "phpstan analyse --memory-limit=512M"
     },
     "config": {
         "sort-packages": true
     },
     "require-dev": {
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "11.5.58"
     }
 }

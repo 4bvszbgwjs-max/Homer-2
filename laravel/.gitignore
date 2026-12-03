@@ -6,5 +6,6 @@
 !/storage/framework/*/.gitkeep
 !/storage/logs/.gitkeep
 /public/frankenphp-worker.php
+/.phpunit.cache
 
 /.env.compose

@@ -50,7 +50,8 @@ jobs:
           docker run --rm --entrypoint sh homer-octane:ci -ec
           'mkdir /tmp/analysis && cp -R /app/. /tmp/analysis &&
           cd /tmp/analysis && composer install --prefer-dist --no-interaction --no-scripts &&
-          vendor/bin/phpstan analyse --memory-limit=512M --no-progress'
+          vendor/bin/phpstan analyse --memory-limit=512M --no-progress &&
+          vendor/bin/phpunit'
       - name: Audit locked Composer dependencies
         run: docker run --rm --entrypoint composer homer-octane:ci audit --locked --no-interaction
       - name: Verify Compose startup and delivery
