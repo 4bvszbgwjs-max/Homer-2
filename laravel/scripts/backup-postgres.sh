@@ -8,6 +8,7 @@ set -eu
 : "${BACKUP_DIR:=/backups}"
 : "${BACKUP_RETENTION_DAYS:=7}"
 : "${BACKUP_ENCRYPTION_KEY:=}"
+: "${BACKUP_RCLONE_REMOTE:=}"
 
 mkdir -p "$BACKUP_DIR"
 
@@ -30,6 +31,15 @@ if [ -n "$BACKUP_ENCRYPTION_KEY" ]; then
 fi
 
 sha256sum "$file" > "$file.sha256"
+
+if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
+  command -v rclone >/dev/null 2>&1 || {
+    echo "rclone is required when BACKUP_RCLONE_REMOTE is set" >&2
+    exit 1
+  }
+  rclone copy "$file" "$BACKUP_RCLONE_REMOTE" --no-traverse
+  rclone copy "$file.sha256" "$BACKUP_RCLONE_REMOTE" --no-traverse
+fi
 
 find "$BACKUP_DIR" -type f -name "${PGDATABASE}-*.dump*" \
   -mtime +"$BACKUP_RETENTION_DAYS" -delete
