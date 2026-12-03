@@ -25,6 +25,8 @@ return [
     'rabbitmq_exchange' => env('RMQ_CREATE_MESSAGE_EXCHANGE'),
     'deliver_batch' => max(1, min(1000, (int) env('HOMER_DELIVER_BATCH', 10))),
     'prepare_sendings_limit' => max(1, (int) env('HOMER_PREPARE_SENDINGS_LIMIT', 5000)),
+    'provider_breaker_threshold' => max(1, (int) env('HOMER_PROVIDER_BREAKER_THRESHOLD', 5)),
+    'provider_breaker_cooldown' => max(1, (int) env('HOMER_PROVIDER_BREAKER_COOLDOWN', 60)),
     'readiness_check_broker' => (bool) env('HOMER_READINESS_CHECK_BROKER', true),
     'consumer_max_reconnects' => max(0, (int) env('HOMER_CONSUMER_MAX_RECONNECTS', 0)),
     'metrics_cache_seconds' => max(0, (int) env('HOMER_METRICS_CACHE_SECONDS', 10)),

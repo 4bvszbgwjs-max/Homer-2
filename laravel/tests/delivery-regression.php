@@ -699,6 +699,29 @@ $cases = [
             }
         }
     },
+    'provider circuit breaker opens and resets' => function () use ($app): void {
+        $channel = 'circuit-'.Str::lower(Str::random(8));
+        $settings = ['homer.provider_breaker_threshold', 'homer.provider_breaker_cooldown'];
+        $previous = config()->getMany($settings);
+        config([...array_combine($settings, [2, 60])]);
+        try {
+            $breaker = $app->make(App\Notifications\ProviderCircuitBreaker::class);
+            $breaker->failure($channel);
+            if ($breaker->isOpen($channel)) {
+                throw new RuntimeException('The circuit opened before its threshold.');
+            }
+            $breaker->failure($channel);
+            if (! $breaker->isOpen($channel) || $breaker->retryAt($channel) === null) {
+                throw new RuntimeException('The circuit did not open at its threshold.');
+            }
+            $breaker->success($channel);
+            if ($breaker->isOpen($channel)) {
+                throw new RuntimeException('A successful delivery did not reset the circuit.');
+            }
+        } finally {
+            config($previous);
+        }
+    },
     'signed callback rejects replay and tampering' => function () use ($kernel, $callbackToken): void {
         config(['homer.callback_secret' => 'callback-fixture-secret']);
         $body = '{"items":[]}';

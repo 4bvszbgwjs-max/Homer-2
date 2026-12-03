@@ -18,7 +18,10 @@ final class DeliverSendings
 
     private const MAX_ATTEMPTS = 4;
 
-    public function __construct(private readonly Providers $providers) {}
+    public function __construct(
+        private readonly Providers $providers,
+        private readonly ProviderCircuitBreaker $breaker,
+    ) {}
 
     public function batch(int $limit): int
     {
@@ -49,10 +52,24 @@ final class DeliverSendings
                 continue;
             }
 
+            if ($this->breaker->isOpen($sending->channel)) {
+                $this->finish($sending, [
+                    'status' => Status::Ready->value,
+                    'retryAt' => $this->breaker->retryAt($sending->channel) ?? now()->addMinute(),
+                    'deliveryError' => 'provider_circuit_open',
+                    'attempts' => max(0, $sending->attempts - 1),
+                ]);
+                continue;
+            }
+
             try {
                 $uuid = $this->providers->send($channel->sender, $config, $sending, $message);
                 $result = ['uuid' => $uuid, 'status' => Status::Sent->value, 'deliveryError' => null];
+                $this->breaker->success($sending->channel);
             } catch (DeliveryFailure $error) {
+                if ($error->retry) {
+                    $this->breaker->failure($sending->channel);
+                }
                 $retry = $error->retry && $sending->attempts < self::MAX_ATTEMPTS;
                 $delay = $error->retryAfter ?? $this->retryDelay($sending->attempts);
                 $result = [
@@ -63,6 +80,7 @@ final class DeliverSendings
             } catch (Throwable $error) {
                 logger()->warning('Delivery outcome unknown', ['sending_id' => $sending->id, 'error_class' => $error::class]);
                 // The provider may have accepted the request before the connection failed.
+                $this->breaker->failure($sending->channel);
                 $result = ['status' => Status::Undelivered->value, 'deliveryError' => 'delivery_outcome_unknown'];
             }
 
