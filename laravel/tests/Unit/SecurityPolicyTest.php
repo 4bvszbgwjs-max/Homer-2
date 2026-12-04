@@ -14,9 +14,9 @@ final class SecurityPolicyTest extends TestCase
         self::assertFalse(SecurityPolicy::legacyAdminAllowed('production', false));
     }
 
-    public function testLegacyAdminCanBeExplicitlyAllowed(): void
+    public function testLegacyAdminCannotBeEnabledInProduction(): void
     {
-        self::assertTrue(SecurityPolicy::legacyAdminAllowed('production', true));
+        self::assertFalse(SecurityPolicy::legacyAdminAllowed('production', true));
     }
 
     public function testLegacyAdminRemainsAvailableLocally(): void

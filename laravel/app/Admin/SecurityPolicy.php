@@ -8,7 +8,9 @@ final class SecurityPolicy
 {
     public static function legacyAdminAllowed(string $environment, bool $explicitlyAllowed): bool
     {
-        return $environment !== 'production' || $explicitlyAllowed;
+        // The shared legacy password is a development bootstrap only. A production
+        // deployment must use a personal administrator account.
+        return $environment !== 'production';
     }
 
     public static function secureSessionCookie(?bool $configured, string $environment): bool

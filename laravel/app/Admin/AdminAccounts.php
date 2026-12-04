@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -32,9 +33,21 @@ final class AdminAccounts
     {
         $session = $request->session()->get('signal_admin');
         if (is_array($session) && isset($session['id'], $session['signature'])) {
+            if (AdminSessionPolicy::expired(
+                $session,
+                time(),
+                (int) config('homer.admin_session_idle', 1800),
+                (int) config('homer.admin_session_absolute', 43200),
+            )) {
+                $request->session()->forget('signal_admin');
+
+                return null;
+            }
             /** @var object{id: int, login: string, role: string, session_version: string, password_hash?: string}|null $account */
             $account = $this->query()->where('id', $session['id'])->where('active', true)->first();
             if ($account !== null && hash_equals($this->signature($account), $session['signature'])) {
+                $request->session()->put('signal_admin', [...$session, 'lastActivity' => time()]);
+
                 return new AdminIdentity((string) $account->login, (string) $account->role, (int) $account->id);
             }
 
@@ -46,6 +59,18 @@ final class AdminAccounts
         if (is_string($hash) && $hash !== '' && is_string($signature)
             && hash_equals(hash('sha256', $hash), $signature) && ! $this->requiresLogin()
             && $this->legacyLoginAllowed()) {
+            $createdAt = (int) $request->session()->get('homer_admin_at', 0);
+            if (AdminSessionPolicy::expired(
+                ['createdAt' => $createdAt, 'lastActivity' => $createdAt],
+                time(),
+                (int) config('homer.admin_session_idle', 1800),
+                (int) config('homer.admin_session_absolute', 43200),
+            )) {
+                $request->session()->forget(['homer_admin', 'homer_admin_at']);
+
+                return null;
+            }
+
             return new AdminIdentity('legacy', 'admin');
         }
 
@@ -54,35 +79,97 @@ final class AdminAccounts
 
     public function authenticate(Request $request, ?string $login, string $password): bool
     {
+        if ($this->loginIsLocked($request, $login)) {
+            $this->auditLogin($login, 'login_locked');
+
+            return false;
+        }
+
         if (! $this->requiresLogin()) {
             if (! $this->legacyLoginAllowed()) {
+                $this->recordLoginFailure($request, $login);
+
                 return false;
             }
             $hash = config('homer.admin_password_hash');
             if (! is_string($hash) || $hash === '' || ! password_verify($password, $hash)) {
+                $this->recordLoginFailure($request, $login);
+
                 return false;
             }
             $request->session()->regenerate(true);
             $request->session()->forget('signal_admin');
             $request->session()->put('homer_admin', hash('sha256', $hash));
+            $request->session()->put('homer_admin_at', time());
+            $this->clearLoginFailures($request, $login);
 
             return true;
         }
 
         if (strlen($password) > 72 || str_contains($password, "\0")) {
+            $this->recordLoginFailure($request, $login);
+
             return false;
         }
         $account = $this->query()->where('login', strtolower($login ?? ''))->first();
         $matches = password_verify($password, $account->password_hash ?? self::DUMMY_HASH);
         if (! $matches || ! $account?->active) {
+            $this->recordLoginFailure($request, $login);
+
             return false;
         }
 
         $request->session()->regenerate(true);
-        $request->session()->forget('homer_admin');
-        $request->session()->put('signal_admin', ['id' => $account->id, 'signature' => $this->signature($account)]);
+        $request->session()->forget(['homer_admin', 'homer_admin_at']);
+        $request->session()->put('signal_admin', [
+            'id' => $account->id,
+            'signature' => $this->signature($account),
+            'createdAt' => time(),
+            'lastActivity' => time(),
+        ]);
+        $this->clearLoginFailures($request, $login);
 
         return true;
+    }
+
+    private function loginKey(Request $request, ?string $login): string
+    {
+        return 'homer:login-fail:'.hash('sha256', strtolower($login ?? '').'|'.$request->ip());
+    }
+
+    private function loginIsLocked(Request $request, ?string $login): bool
+    {
+        return (int) Cache::get($this->loginKey($request, $login), 0)
+            >= (int) config('homer.admin_login_max_attempts', 5);
+    }
+
+    private function recordLoginFailure(Request $request, ?string $login): void
+    {
+        $key = $this->loginKey($request, $login);
+        $ttl = (int) config('homer.admin_login_lockout', 900);
+        Cache::add($key, 0, $ttl);
+        Cache::increment($key);
+        $this->auditLogin($login, 'login_failed');
+    }
+
+    private function clearLoginFailures(Request $request, ?string $login): void
+    {
+        Cache::forget($this->loginKey($request, $login));
+    }
+
+    private function auditLogin(?string $login, string $action): void
+    {
+        try {
+            self::audit(
+                mb_substr($login ?: 'unknown', 0, 64),
+                $action,
+                'account',
+                $login === null ? null : mb_substr($login, 0, 64),
+            );
+        } catch (\Throwable $error) {
+            // Authentication must not fail because audit storage is temporarily unavailable.
+            logger()->warning('Admin login audit failed.', ['error_class' => $error::class]);
+        }
     }
 
     public function save(array $input, string $actor, ?int $id = null, ?int $actorId = null): void

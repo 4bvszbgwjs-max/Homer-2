@@ -318,7 +318,7 @@ $securityPolicy = $load('app/Admin/SecurityPolicy.php')
 check('security policy exists', $securityPolicy);
 if ($securityPolicy) {
     check('legacy admin is denied in production', ! App\Admin\SecurityPolicy::legacyAdminAllowed('production', false));
-    check('legacy admin can be explicitly allowed', App\Admin\SecurityPolicy::legacyAdminAllowed('production', true));
+    check('legacy admin cannot be enabled in production', ! App\Admin\SecurityPolicy::legacyAdminAllowed('production', true));
     check('legacy admin remains available locally', App\Admin\SecurityPolicy::legacyAdminAllowed('local', false));
     check('secure cookie defaults on in production', App\Admin\SecurityPolicy::secureSessionCookie(null, 'production'));
     check('explicit insecure cookie is preserved', ! App\Admin\SecurityPolicy::secureSessionCookie(false, 'production'));
