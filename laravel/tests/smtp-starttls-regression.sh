@@ -21,7 +21,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=smtp.failover.invali
     -addext subjectAltName=DNS:smtp.failover.invalid -keyout "$certs/relay.key" -out "$certs/relay.crt" 2>/dev/null
 # Use globally classified test IPs on a network without external routing.
 docker network create --internal --subnet 11.254.253.0/29 "$network" >/dev/null
-run=(docker run --network "$network" --user "$(id -u):$(id -g)" -v "$certs:/certs:ro" --entrypoint php)
+run=(docker run --network "$network" --user "$(id -u):$(id -g)" -e APP_ENV=testing -v "$certs:/certs:ro" --entrypoint php)
 "${run[@]}" -d --name "$network-reject" --ip 11.254.253.2 "$image" tests/smtp-starttls-regression.php reject >/dev/null
 "${run[@]}" -d --name "$network-accept" --ip 11.254.253.3 "$image" tests/smtp-starttls-regression.php accept >/dev/null
 
