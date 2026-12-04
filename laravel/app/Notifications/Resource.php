@@ -7,6 +7,7 @@ namespace App\Notifications;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use JsonException;
 
 enum Resource: string
 {
@@ -68,7 +69,7 @@ enum Resource: string
             default => [],
         };
         foreach ($jsonFields as $field) {
-            $data[$field] = $data[$field] === null ? [] : json_decode($data[$field], flags: JSON_THROW_ON_ERROR);
+            $data[$field] = $this->decodeJson($data[$field] ?? null, $field);
         }
         $timezone = (string) (config('homer.response_timezone') ?: 'Europe/Moscow');
         foreach ($this->dates() as $field) {
@@ -77,5 +78,22 @@ enum Resource: string
         }
 
         return $data;
+    }
+
+    private function decodeJson(mixed $value, string $field): mixed
+    {
+        if ($value === null) {
+            return [];
+        }
+        try {
+            return json_decode((string) $value, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            logger()->warning('Stored JSON field is invalid.', [
+                'field' => $field,
+                'error_class' => $error::class,
+            ]);
+
+            return [];
+        }
     }
 }

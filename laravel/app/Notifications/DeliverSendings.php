@@ -27,14 +27,15 @@ final class DeliverSendings
     {
         $this->finishStale($limit);
         $handled = 0;
-        for ($claims = 0; $claims < $limit; $claims++) {
-            $sending = $this->claim();
-            if ($sending === null) {
+        while ($handled < $limit) {
+            $sendings = $this->claimBatch($limit - $handled);
+            if ($sendings === []) {
                 break;
             }
-            $handled++;
+            foreach ($sendings as $sending) {
+                $handled++;
 
-            $channel = Resource::Channel->query()->where('code', $sending->channel)->where('isDeleted', false)->first();
+                $channel = Resource::Channel->query()->where('code', $sending->channel)->where('isDeleted', false)->first();
             if ($channel === null) {
                 $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_disabled']);
                 continue;
@@ -84,7 +85,8 @@ final class DeliverSendings
                 $result = ['status' => Status::Undelivered->value, 'deliveryError' => 'delivery_outcome_unknown'];
             }
 
-            $this->finish($sending, $result);
+                $this->finish($sending, $result);
+            }
         }
 
         return $handled;
@@ -101,14 +103,14 @@ final class DeliverSendings
         return max(1, (int) round($base * random_int(75, 125) / 100));
     }
 
-    private function claim(): ?object
+    /** @return list<object> */
+    private function claimBatch(int $limit): array
     {
         $now = now();
 
-        return DB::selectOne(<<<'SQL'
-            UPDATE sendings
-            SET status = 2, attempts = attempts + 1, "claimedAt" = ?, "retryAt" = NULL, "updatedAt" = ?
-            WHERE id = (
+        /** @var list<object> $rows */
+        $rows = DB::select(<<<'SQL'
+            WITH pending AS (
                 SELECT pending.id FROM sendings AS pending
                 WHERE pending.status IN (0, 1) AND NOT pending."isDeleted" AND pending.destination <> ''
                     AND pending.expire > ? AND pending."mustBeSend" <= ?
@@ -118,10 +120,16 @@ final class DeliverSendings
                         WHERE messages.id = pending.message AND messages."isDeleted"
                     )
                 ORDER BY pending."mustBeSend", pending.id
-                LIMIT 1 FOR UPDATE OF pending SKIP LOCKED
+                LIMIT ? FOR UPDATE OF pending SKIP LOCKED
             )
-            RETURNING *
-            SQL, [$now, $now, $now, $now, $now], false);
+            UPDATE sendings AS target
+            SET status = 2, attempts = attempts + 1, "claimedAt" = ?, "retryAt" = NULL, "updatedAt" = ?
+            FROM pending
+            WHERE target.id = pending.id
+            RETURNING target.*
+            SQL, [$now, $now, $now, $limit, $now, $now], false);
+
+        return $rows;
     }
 
     private function finishStale(int $limit): void
