@@ -73,6 +73,28 @@ Artisan::command('homer:deliver {--limit=100}', function (DeliverSendings $deliv
     return 0;
 })->purpose('Send due notifications through their configured providers');
 
+Artisan::command('homer:deliver-worker {--limit=0} {--pause=1}', function (DeliverSendings $delivery): int {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000]]);
+    if ($limit === false) {
+        $this->error('The worker limit must be between 0 and 1000.');
+
+        return 1;
+    }
+    $limit = $limit === 0 ? (int) config('homer.deliver_batch', 100) : $limit;
+    $pause = filter_var($this->option('pause'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 60]]);
+    if ($pause === false) {
+        $this->error('The worker pause must be between 1 and 60 seconds.');
+
+        return 1;
+    }
+
+    while (true) {
+        if ($delivery->batch($limit) === 0) {
+            sleep($pause);
+        }
+    }
+})->purpose('Continuously deliver due notifications (one worker per replica)');
+
 Schedule::command('homer:prepare')->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
 Schedule::command('homer:deliver --limit='.(int) config('homer.deliver_batch'))->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
 Schedule::command('homer:exports --limit=5')->everyMinute()->withoutOverlapping(5)->onOneServer();

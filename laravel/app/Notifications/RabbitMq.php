@@ -79,7 +79,7 @@ final class RabbitMq
                 ]));
                 $retryQueues[] = $retryQueue;
             }
-            $channel->basic_qos(0, 10, false);
+            $channel->basic_qos(0, (int) config('homer.consumer_prefetch', 50), false);
             $channel->basic_consume($exchange, '', false, false, false, false, function (AMQPMessage $message) use ($intake, $connection, $retryQueues, $failedQueue, $invalidQueue, $once): void {
                 $this->process($intake, $connection, $retryQueues, $failedQueue, $invalidQueue, $message);
                 if ($once) {

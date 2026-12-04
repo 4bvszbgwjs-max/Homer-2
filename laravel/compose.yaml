@@ -24,8 +24,8 @@ x-homer: &homer
     HOMER_API_TOKEN: ${HOMER_API_TOKEN:?Set HOMER_API_TOKEN}
     HOMER_CALLBACK_API_TOKEN: ${HOMER_CALLBACK_API_TOKEN:-}
     HOMER_CALLBACK_SECRET: ${HOMER_CALLBACK_SECRET:-}
-    HOMER_API_RATE_LIMIT: ${HOMER_API_RATE_LIMIT:-600}
-    HOMER_CALLBACK_RATE_LIMIT: ${HOMER_CALLBACK_RATE_LIMIT:-600}
+    HOMER_API_RATE_LIMIT: ${HOMER_API_RATE_LIMIT:-10000}
+    HOMER_CALLBACK_RATE_LIMIT: ${HOMER_CALLBACK_RATE_LIMIT:-10000}
     HOMER_UNAUTHENTICATED_RATE_LIMIT: ${HOMER_UNAUTHENTICATED_RATE_LIMIT:-60}
     HOMER_TRUSTED_PROXIES: ${HOMER_TRUSTED_PROXIES:-}
     HOMER_ADMIN_PASSWORD_HASH: ${HOMER_ADMIN_PASSWORD_HASH:-}
@@ -48,8 +48,9 @@ x-homer: &homer
     HOMER_PROVIDER_AMQP_BROKERS: ${HOMER_PROVIDER_AMQP_BROKERS:-}
     HOMER_PROVIDER_AMQP_ALLOW_INTAKE_BROKER: ${HOMER_PROVIDER_AMQP_ALLOW_INTAKE_BROKER:-false}
     HOMER_RESPONSE_TIMEZONE: ${HOMER_RESPONSE_TIMEZONE:-Europe/Moscow}
-    HOMER_DELIVER_BATCH: ${HOMER_DELIVER_BATCH:-10}
+    HOMER_DELIVER_BATCH: ${HOMER_DELIVER_BATCH:-100}
     HOMER_PREPARE_SENDINGS_LIMIT: ${HOMER_PREPARE_SENDINGS_LIMIT:-5000}
+    HOMER_CONSUMER_PREFETCH: ${HOMER_CONSUMER_PREFETCH:-50}
     HOMER_PROVIDER_BREAKER_THRESHOLD: ${HOMER_PROVIDER_BREAKER_THRESHOLD:-5}
     HOMER_PROVIDER_BREAKER_COOLDOWN: ${HOMER_PROVIDER_BREAKER_COOLDOWN:-60}
     HOMER_ENFORCE_CONSENT: ${HOMER_ENFORCE_CONSENT:-true}
@@ -147,6 +148,23 @@ services:
     command: ["schedule:work"]
     healthcheck:
       test: ["CMD", "php", "-r", "exit(str_contains(file_get_contents('/proc/1/cmdline'), 'schedule:work') ? 0 : 1);"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  delivery:
+    <<: *homer
+    profiles: ["scale"]
+    entrypoint: ["php", "artisan"]
+    command: ["homer:deliver-worker"]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains(file_get_contents('/proc/1/cmdline'), 'homer:deliver-worker') ? 0 : 1);"]
       interval: 5s
       timeout: 3s
       retries: 10

@@ -27,6 +27,12 @@ final class DeliverSendings
     {
         $this->finishStale($limit);
         $handled = 0;
+        // A delivery batch usually touches a handful of channels and messages.
+        // Keep them in-process so a 100-row batch does not issue 200 extra queries.
+        $channels = [];
+        $channelConfigs = [];
+        $invalidChannelConfigs = [];
+        $messages = [];
         while ($handled < $limit) {
             $sendings = $this->claimBatch($limit - $handled);
             if ($sendings === []) {
@@ -35,19 +41,37 @@ final class DeliverSendings
             foreach ($sendings as $sending) {
                 $handled++;
 
-                $channel = Resource::Channel->query()->where('code', $sending->channel)->where('isDeleted', false)->first();
+                $channelKey = (string) $sending->channel;
+                if (! array_key_exists($channelKey, $channels)) {
+                    $channels[$channelKey] = Resource::Channel->query()
+                        ->where('code', $channelKey)->where('isDeleted', false)->first();
+                }
+                $channel = $channels[$channelKey];
             if ($channel === null) {
                 $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_disabled']);
                 continue;
             }
 
-            try {
-                $config = json_decode(Crypt::decryptString($channel->config), true, flags: JSON_THROW_ON_ERROR);
-            } catch (Throwable) {
+            $configKey = (string) $channel->code;
+            if (isset($invalidChannelConfigs[$configKey])) {
                 $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']);
                 continue;
             }
-            $message = Resource::Message->query()->where('id', $sending->message)->first();
+            if (! array_key_exists($configKey, $channelConfigs)) {
+                try {
+                    $channelConfigs[$configKey] = json_decode(Crypt::decryptString($channel->config), true, flags: JSON_THROW_ON_ERROR);
+                } catch (Throwable) {
+                    $invalidChannelConfigs[$configKey] = true;
+                    $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']);
+                    continue;
+                }
+            }
+            $config = $channelConfigs[$configKey];
+            $messageKey = $sending->message === null ? 'null' : (string) $sending->message;
+            if (! array_key_exists($messageKey, $messages)) {
+                $messages[$messageKey] = Resource::Message->query()->where('id', $sending->message)->first();
+            }
+            $message = $messages[$messageKey];
             if ($message?->isDeleted) {
                 $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'message_deleted']);
                 continue;

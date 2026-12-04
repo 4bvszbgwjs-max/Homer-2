@@ -111,6 +111,7 @@ check('response timezone is configurable', str_contains($homer, "'response_timez
 check('delivery batch size is configurable', str_contains($homer, "'deliver_batch'"));
 check('broker readiness is configurable', str_contains($homer, "'readiness_check_broker'"));
 check('consumer reconnect limit is configurable', str_contains($homer, "'consumer_max_reconnects'"));
+check('consumer prefetch is configurable', str_contains($homer, "'consumer_prefetch'"));
 
 $security = $read('app/Http/SecurityHeaders.php');
 check('security headers set a CSP', str_contains($security, 'Content-Security-Policy'));
@@ -132,6 +133,7 @@ $console = $read('routes/console.php');
 check('log retention command exists', str_contains($console, 'homer:prune-logs'));
 check('metrics snapshot command is scheduled', str_contains($console, 'homer:metrics-snapshot'));
 check('runtime retention is scheduled', str_contains($console, 'homer:prune-runtime'));
+check('dedicated delivery worker exists', str_contains($console, 'homer:deliver-worker'));
 check('backup healthcheck is configured', str_contains((string) file_get_contents(__DIR__.'/../compose.yaml'), 'backup-health.sh'));
 check('admin audit UI exposes filters', str_contains((string) file_get_contents(__DIR__.'/../resources/views/admin/panels.blade.php'), 'audit-actor'));
 
@@ -177,6 +179,7 @@ check('trusted proxy config exists', file_exists($root.'/config/trustedproxy.php
 
 $compose = $read('compose.yaml');
 check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));
+check('compose provides a scale delivery worker', str_contains($compose, 'homer:deliver-worker'));
 check('compose forwards broker readiness', str_contains($compose, 'HOMER_READINESS_CHECK_BROKER'));
 check('compose forwards session flags', str_contains($compose, 'SESSION_SECURE_COOKIE'));
 check(
