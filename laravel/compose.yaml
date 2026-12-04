@@ -154,6 +154,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backup
+      args:
+        POSTGRES_VERSION: ${HOMER_POSTGRES_VERSION:-16}
     image: homer-backup:local
     profiles: ["backup"]
     restart: unless-stopped
