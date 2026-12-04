@@ -6,7 +6,7 @@
 2. **Чистая логика:** jitter ретраев, метки статусов, контракты исправлений (`tests/unit-regression.php`).
 3. **Сборка и шаблоны:** Docker-образ, компиляция Blade (`artisan view:cache`).
 4. **Поведение с БД:** smoke на PostgreSQL 16 и 17, `delivery-regression`, admin-регрессии, SMTP STARTTLS.
-5. **Статический анализ:** PHPStan уровень 5 (блокирующий).
+5. **Статический анализ:** PHPStan уровень 8 (блокирующий).
 
 ## Локально
 
@@ -49,6 +49,7 @@ Workflow `.github/workflows/laravel.yml` на каждый push в `main` и PR:
 - PHPStan (уровень 5, блокирующий);
 - `composer audit --locked`;
 - smoke-compose на PostgreSQL 16/17;
+- backup/restore на PostgreSQL 16/17 и healthcheck последнего backup;
 - SMTP STARTTLS-регрессия.
 
 ## Критерии приёмки

@@ -254,3 +254,21 @@ GitHub Actions собирает Docker-образ, проверяет синта
 ```bash
 bash tests/smoke-compose.sh homer-octane:local
 ```
+
+## Клиенты API, аудит и эксплуатация
+
+Для интеграций можно выпускать отдельные API-клиенты вместо общего `HOMER_API_TOKEN`:
+
+```sh
+php artisan signal:api-client-create billing --scope=read,write
+```
+
+Команда печатает токен один раз; в базе хранится только его хеш. Клиент получает `read`, `write` или `*`; глобальный токен остаётся доступен как legacy-вариант. Каждое изменение через API попадает в аудит с actor `api:<name>`.
+
+Асинхронные экспорты принадлежат создавшему их администратору: список и скачивание доступны только владельцу. История доступна на `/admin/exports`, журнал действий поддерживает фильтры по пользователю и действию.
+
+Планировщик ежедневно запускает `homer:prune-logs` и `homer:prune-runtime`. Периоды задаются `HOMER_LOG_RETENTION_DAYS` и `HOMER_RUNTIME_RETENTION_DAYS` (по умолчанию 30 дней). `homer:prune-runtime` удаляет просроченные `sessions`, `cache` и `cache_locks`; команда поддерживает `--dry-run`.
+
+Плановая команда `homer:metrics-snapshot` раз в минуту сохраняет снимок в `metrics_snapshots`; `/metrics` отдаёт его без тяжёлых агрегатов. Если снимок старше `HOMER_METRICS_SNAPSHOT_TTL` секунд (по умолчанию 120), endpoint собирает метрики заново с резервным кэшем `HOMER_METRICS_CACHE_SECONDS`.
+
+Образ резервного копирования собирается с `POSTGRES_VERSION`, совпадающим с целевой БД (`HOMER_POSTGRES_VERSION`, по умолчанию 16). CI проверяет backup/restore на PostgreSQL 16 и 17. Контейнер `backup` имеет healthcheck `/usr/local/bin/backup-health.sh`: он проверяет, что последний успешный dump не старше интервала backup + 1 час.
