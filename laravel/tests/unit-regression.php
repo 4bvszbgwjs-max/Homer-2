@@ -166,6 +166,10 @@ $compose = $read('compose.yaml');
 check('compose forwards delivery batch', str_contains($compose, 'HOMER_DELIVER_BATCH'));
 check('compose forwards broker readiness', str_contains($compose, 'HOMER_READINESS_CHECK_BROKER'));
 check('compose forwards session flags', str_contains($compose, 'SESSION_SECURE_COOKIE'));
+check(
+    'compose production example requires secure cookies',
+    str_contains($read('.env.compose.example'), 'SESSION_SECURE_COOKIE=true'),
+);
 
 $indexes = $read('database/migrations/2026_01_14_000000_index_admin_search_and_retention.php');
 check('search indexes use trigram', str_contains($indexes, 'gin_trgm_ops'));
