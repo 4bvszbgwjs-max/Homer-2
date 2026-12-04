@@ -157,6 +157,8 @@ check('firebase token cache is invalidated on 401', str_contains($providers, 'pr
 check('HSTS is sent for secure requests', str_contains($read('app/Http/SecurityHeaders.php'), 'Strict-Transport-Security'));
 check('backups are verified and checksummed', str_contains($read('scripts/backup-postgres.sh'), 'pg_restore --list'));
 check('API mutations are audited', str_contains($read('app/Http/AuditApiMutation.php'), 'AdminAccounts::audit'));
+check('API clients use hashed tokens', str_contains($read('app/Api/ApiClients.php'), "hash('sha256', \$token)"));
+check('API clients enforce scopes', str_contains($read('app/Api/ApiClientIdentity.php'), 'allows(string $scope)'));
 check('admin exports are audited', str_contains($read('app/Http/AdminController.php'), "AdminAccounts::audit(\$actor->login ?? 'admin', 'export'"));
 check('trusted proxies are configured at request time', str_contains($read('bootstrap/app.php'), 'TrustedProxies::class')
     && ! str_contains($read('bootstrap/app.php'), "config('trustedproxy.proxies')"));

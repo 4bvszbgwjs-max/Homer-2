@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Api;
+
+final class ApiClientIdentity
+{
+    /** @param list<string> $scopes */
+    public function __construct(
+        public readonly int $id,
+        public readonly string $name,
+        public readonly array $scopes,
+        public readonly bool $legacy = false,
+    ) {}
+
+    public function allows(string $scope): bool
+    {
+        return in_array('*', $this->scopes, true) || in_array($scope, $this->scopes, true);
+    }
+
+    public function actor(): string
+    {
+        return mb_substr('api:'.$this->name, 0, 64);
+    }
+}

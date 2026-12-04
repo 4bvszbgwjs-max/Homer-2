@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Api\ApiClientIdentity;
 use App\Admin\AdminAccounts;
 use Closure;
 use Illuminate\Http\Request;
@@ -26,8 +27,9 @@ final class AuditApiMutation
             $resource = is_string($resource) ? $resource : 'api';
             $reference = $request->route('key');
             $reference = is_scalar($reference) ? (string) $reference : null;
+            $client = $request->attributes->get('api_client');
             AdminAccounts::audit(
-                'api',
+                $client instanceof ApiClientIdentity ? $client->actor() : 'api',
                 strtolower($request->method()),
                 mb_substr($resource, 0, 30),
                 $reference === null ? null : mb_substr((string) $reference, 0, 64),

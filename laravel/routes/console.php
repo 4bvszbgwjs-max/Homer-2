@@ -137,3 +137,18 @@ Artisan::command('signal:admin-create {login}', function (\App\Admin\AdminAccoun
 
     return 0;
 })->purpose('Create a personal administrator account');
+
+Artisan::command('signal:api-client-create {name} {--scope=read,write}', function (\App\Api\ApiClients $clients): int {
+    $scopes = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('scope')))));
+    try {
+        $token = $clients->create((string) $this->argument('name'), $scopes);
+    } catch (\Illuminate\Validation\ValidationException $exception) {
+        $this->error($exception->getMessage());
+
+        return 1;
+    }
+    $this->info('API client created. Store this token now; it will not be shown again:');
+    $this->line($token);
+
+    return 0;
+})->purpose('Create a scoped API client token');
