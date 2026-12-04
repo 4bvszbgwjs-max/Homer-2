@@ -180,6 +180,12 @@ services:
       - postgres_backups:/backups
     entrypoint: ["/bin/sh", "-c"]
     command: ["while true; do sh /usr/local/bin/backup-postgres.sh; sleep \"$$BACKUP_INTERVAL_SECONDS\"; done"]
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/backup-health.sh"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 10m
     depends_on:
       postgres:
         condition: service_healthy

@@ -47,4 +47,5 @@ fi
 find "$BACKUP_DIR" -type f -name "${PGDATABASE}-*.dump*" \
   -mtime +"$BACKUP_RETENTION_DAYS" -delete
 
+date -u +%s > "$BACKUP_DIR/.last-success"
 echo "backup written: $file"

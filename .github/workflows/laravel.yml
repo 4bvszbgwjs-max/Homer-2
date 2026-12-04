@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         postgres: [16, 17]
     steps:
@@ -30,7 +31,6 @@ jobs:
           cache-from: type=gha,scope=signal-pg${{ matrix.postgres }}
           cache-to: type=gha,mode=max,scope=signal-pg${{ matrix.postgres }}
       - name: Build the backup image
-        if: matrix.postgres == 16
         uses: docker/build-push-action@v6
         with:
           context: laravel
@@ -38,8 +38,8 @@ jobs:
           build-args: POSTGRES_VERSION=${{ matrix.postgres }}
           load: true
           tags: homer-backup:ci
-          cache-from: type=gha,scope=signal-backup
-          cache-to: type=gha,mode=max,scope=signal-backup
+          cache-from: type=gha,scope=signal-backup-${{ matrix.postgres }}
+          cache-to: type=gha,mode=max,scope=signal-backup-${{ matrix.postgres }}
       - name: Check PHP syntax
         run: >-
           docker run --rm --entrypoint sh homer-octane:ci
@@ -75,6 +75,7 @@ jobs:
         working-directory: laravel
         run: bash tests/smtp-starttls-regression.sh homer-octane:ci
       - name: Verify backup and restore
-        if: matrix.postgres == 16
         working-directory: laravel
+        env:
+          HOMER_POSTGRES_IMAGE: postgres:${{ matrix.postgres }}-alpine
         run: bash tests/backup-restore-regression.sh homer-backup:ci

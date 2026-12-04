@@ -5,6 +5,7 @@ RUN apk add --no-cache rclone openssl
 
 COPY scripts/backup-postgres.sh /usr/local/bin/backup-postgres.sh
 COPY scripts/restore-postgres.sh /usr/local/bin/restore-postgres.sh
-RUN chmod +x /usr/local/bin/backup-postgres.sh /usr/local/bin/restore-postgres.sh
+COPY scripts/backup-health.sh /usr/local/bin/backup-health.sh
+RUN chmod +x /usr/local/bin/backup-postgres.sh /usr/local/bin/restore-postgres.sh /usr/local/bin/backup-health.sh
 
 ENTRYPOINT ["/bin/sh", "-c"]

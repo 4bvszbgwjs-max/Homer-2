@@ -37,6 +37,10 @@ docker run --rm --entrypoint sh --network "$network" -v "$workdir:/backups" \
     -e PGPASSWORD=smoke-password -e BACKUP_DIR=/backups \
     "$image" /usr/local/bin/backup-postgres.sh >/dev/null
 
+docker run --rm --entrypoint sh -v "$workdir:/backups" \
+    -e BACKUP_DIR=/backups -e BACKUP_INTERVAL_SECONDS=86400 \
+    "$image" /usr/local/bin/backup-health.sh
+
 dump="$(find "$workdir" -maxdepth 1 -name 'homer-*.dump' -type f | head -1)"
 test -n "$dump"
 
