@@ -241,7 +241,7 @@ python3 tests/compare-api.py http://localhost:8001 http://localhost:8000
 
 Маршрут `GET /openapi` публикует JSON-описание Laravel API в формате OpenAPI 3.0.3.
 
-Маршрут `GET /metrics` публикует метрики Prometheus `homer_messages_statistics`, `homer_sendings_statistics_status` и `homer_sendings_statistics_channel`. Счётчики включают известные статусы и каналы с нулём записей. Если задан `HOMER_METRICS_TOKEN`, сборщик метрик передаёт его как Bearer-токен. Снимок метрик кэшируется на 10 секунд в настроенном хранилище Laravel. Параметр `HOMER_METRICS_CACHE_SECONDS` меняет этот интервал, значение `0` отключает кэш. Для нескольких реплик можно использовать общее хранилище кэша.
+Маршрут `GET /metrics` публикует метрики Prometheus `homer_messages_statistics`, `homer_sendings_statistics_status` и `homer_sendings_statistics_channel`. Счётчики включают известные статусы и каналы с нулём записей. Если задан `HOMER_METRICS_TOKEN`, сборщик метрик передаёт его как Bearer-токен. Плановая команда `homer:metrics-snapshot` раз в минуту сохраняет снимок в `metrics_snapshots`; endpoint отдаёт его без тяжёлых агрегатов. Если снимок отсутствует или старше `HOMER_METRICS_SNAPSHOT_TTL` секунд (по умолчанию 120), используется резервный кэш `HOMER_METRICS_CACHE_SECONDS`.
 
 Ограничьте `/metrics` сетью мониторинга на уровне ingress. Правила доступа к `/openapi` можно определить отдельно.
 

@@ -120,7 +120,7 @@ final class DeliverSendings
                         WHERE messages.id = pending.message AND messages."isDeleted"
                     )
                 ORDER BY pending."mustBeSend", pending.id
-                LIMIT ? FOR UPDATE OF pending SKIP LOCKED
+                LIMIT ? FOR UPDATE SKIP LOCKED
             )
             UPDATE sendings AS target
             SET status = 2, attempts = attempts + 1, "claimedAt" = ?, "retryAt" = NULL, "updatedAt" = ?

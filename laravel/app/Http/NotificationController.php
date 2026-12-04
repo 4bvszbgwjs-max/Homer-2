@@ -57,11 +57,12 @@ final class NotificationController
         } else {
             $query->orderBy($resource->key());
         }
+        $total = $request->boolean('with_total') ? (clone $query)->count() : null;
         $result = $query->simplePaginate($limit, ['*'], 'page', $page);
         abort_if($page > 1 && $result->isEmpty(), 404);
         $meta = ['limit' => $limit, 'page' => $page, 'has_more' => $result->hasMorePages()];
-        if ($request->boolean('with_total')) {
-            $meta['total'] = (clone $query)->count();
+        if ($total !== null) {
+            $meta['total'] = $total;
         }
 
         return response()->json([

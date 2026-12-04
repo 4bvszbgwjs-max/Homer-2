@@ -257,7 +257,7 @@ final class AdminController
         return response()->download($real, $name, [
             'Content-Type' => $mime,
             'Cache-Control' => 'no-store',
-        ])->deleteFileAfterSend();
+        ]);
     }
 
     public function exportJobs(Request $request, ExportJobs $exports): View
