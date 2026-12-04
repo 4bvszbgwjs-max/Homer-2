@@ -130,6 +130,32 @@ final class Directory
             abort_if($previous !== null && $previous->messageType !== $current->messageType, 409);
         }
 
+        if ($resource === Resource::Channel) {
+            $sender = $data['sender'] ?? $current?->sender;
+            if (is_string($sender)) {
+                $effective = $data['config'] ?? null;
+                if (array_key_exists('config', $data) && $effective === null) {
+                    $effective = [];
+                }
+                if ($effective === null && $current !== null) {
+                    try {
+                        $effective = json_decode(
+                            Crypt::decryptString((string) $current->config),
+                            true,
+                            flags: JSON_THROW_ON_ERROR,
+                        );
+                    } catch (\Throwable) {
+                        throw ValidationException::withMessages([
+                            'config' => 'Сохранённая конфигурация канала повреждена; задайте её заново.',
+                        ]);
+                    }
+                }
+                if (is_array($effective)) {
+                    $this->validateChannelConfiguration($sender, $effective);
+                }
+            }
+        }
+
         if ($resource === Resource::Scenario) {
             $type = array_key_exists('messageType', $data) ? $data['messageType'] : ($current === null ? 0 : $current->messageType);
             $data['messageType'] = $type;
