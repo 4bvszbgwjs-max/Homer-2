@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Admin\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -11,7 +12,7 @@ final class ExportJobs
 {
     public function __construct(private readonly AdminSpreadsheet $sheets) {}
 
-    public function enqueue(Resource $resource, string $format, string $requestedBy): int
+    public function enqueue(Resource $resource, string $format, string $requestedBy, ?int $requestedById = null): int
     {
         if (! in_array($format, ['csv', 'json', 'xlsx'], true)) {
             throw new \InvalidArgumentException('unsupported_export_format');
@@ -24,6 +25,7 @@ final class ExportJobs
             'format' => $format,
             'status' => 'queued',
             'requestedBy' => $requestedBy,
+            'requestedById' => $requestedById,
             'attempts' => 0,
             'createdAt' => now(),
         ]);
@@ -92,6 +94,44 @@ final class ExportJobs
         $row = DB::table('export_jobs')->where('id', $id)->where('status', 'ready')->first();
 
         return $row === null ? null : (array) $row;
+    }
+
+    /**
+     * Downloading an export is scoped to its author. Administrators may inspect
+     * any export for support and incident handling.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function readyFor(int $id, AdminIdentity $actor): ?array
+    {
+        $row = DB::table('export_jobs')->where('id', $id)->where('status', 'ready')->first();
+        if ($row === null) {
+            return null;
+        }
+        if ($actor->role === 'admin') {
+            return (array) $row;
+        }
+        if ($row->requestedById !== null) {
+            return (int) $row->requestedById === $actor->id ? (array) $row : null;
+        }
+
+        return $row->requestedBy === $actor->login ? (array) $row : null;
+    }
+
+    /** @return \Illuminate\Support\Collection<int, object> */
+    public function listFor(AdminIdentity $actor, int $limit = 50): \Illuminate\Support\Collection
+    {
+        $query = DB::table('export_jobs')->orderByDesc('id')->limit(max(1, min(200, $limit)));
+        if ($actor->role !== 'admin') {
+            $query->where(function ($scope) use ($actor): void {
+                $scope->where('requestedById', $actor->id);
+                if ($actor->id === null) {
+                    $scope->orWhere(fn ($legacy) => $legacy->whereNull('requestedById')->where('requestedBy', $actor->login));
+                }
+            });
+        }
+
+        return $query->get();
     }
 
     /** @return object{id: int, resource: string, format: string, attempts: int}|null */

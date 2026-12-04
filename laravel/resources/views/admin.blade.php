@@ -48,6 +48,7 @@
                 <a href="{{ route('admin.directory', ['resource'=>$id]) }}" @if($id === $resource?->value) aria-current="page" @endif>{{ $section['title'] }}</a>
             @endforeach
             <a href="{{ route('admin.queue') }}" @if(($panel ?? '') === 'queue') aria-current="page" @endif>Очередь доставки</a>
+            <a href="{{ route('admin.exports') }}" @if(($panel ?? '') === 'exports') aria-current="page" @endif>Экспорты</a>
             @if ($admin->role === 'admin')
                 <a href="{{ route('admin.accounts') }}" @if(in_array($panel ?? '', ['accounts','account-form'], true)) aria-current="page" @endif>Учётные записи</a>
                 <a href="{{ route('admin.audit') }}" @if(($panel ?? '') === 'audit') aria-current="page" @endif>Журнал действий</a>

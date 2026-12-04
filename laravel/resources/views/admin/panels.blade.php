@@ -5,7 +5,34 @@
     @endif
 </div>
 
-@if ($panel === 'queue')
+@if ($panel === 'exports')
+    <section class="card table-wrap" aria-label="История экспортов">
+        <table>
+            <thead><tr><th>ID</th><th>Раздел</th><th>Формат</th><th>Статус</th><th>Создан</th><th>Ошибка</th><th>Действие</th></tr></thead>
+            <tbody>
+                @forelse($exports as $export)
+                    <tr>
+                        <td>#{{ $export->id }}</td>
+                        <td>{{ $sections[$export->resource]['title'] ?? $export->resource }}</td>
+                        <td>{{ strtoupper($export->format) }}</td>
+                        <td>{{ $export->status }}</td>
+                        <td>{{ \Carbon\CarbonImmutable::parse($export->createdAt)->setTimezone(config('homer.response_timezone', 'Europe/Moscow'))->format('d.m.Y H:i') }}</td>
+                        <td>{{ $export->error ?? '—' }}</td>
+                        <td>
+                            @if ($export->status === 'ready')
+                                <a href="{{ route('admin.export.download', ['id' => $export->id]) }}">Скачать</a>
+                            @else
+                                —
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7" class="empty">Экспортов пока нет.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </section>
+@elseif ($panel === 'queue')
     <div class="queue-summary">
         <section class="card metric"><span>Ожидают обработки</span><strong>{{ $queue->sum('waiting') }}</strong></section>
         <section class="card metric"><span>Готовы к отправке</span><strong>{{ $queue->sum('ready') }}</strong></section>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Notifications\DeliveryFailure;
+use App\Admin\AdminIdentity;
 use App\Notifications\ExportJobs;
 use App\Notifications\PrepareSendings;
 use App\Notifications\ProviderAmqpEndpoint;
@@ -811,6 +812,31 @@ $cases = [
         } finally {
             config(['homer.export_retention_days' => $previous]);
             @unlink($path);
+        }
+    },
+    'export jobs are visible only to their owner' => function () use ($app): void {
+        $id = DB::table('export_jobs')->insertGetId([
+            'resource' => 'channel',
+            'format' => 'json',
+            'status' => 'ready',
+            'requestedBy' => 'owner',
+            'requestedById' => 101,
+            'attempts' => 1,
+            'createdAt' => now(),
+            'completedAt' => now(),
+        ]);
+        $exports = $app->make(ExportJobs::class);
+        $owner = new AdminIdentity('owner', 'viewer', 101);
+        $other = new AdminIdentity('other', 'viewer', 102);
+        $administrator = new AdminIdentity('admin', 'admin', 103);
+        try {
+            if ($exports->readyFor($id, $owner) === null
+                || $exports->readyFor($id, $other) !== null
+                || $exports->readyFor($id, $administrator) === null) {
+                throw new RuntimeException('Export ownership or administrator access is not enforced.');
+            }
+        } finally {
+            DB::table('export_jobs')->where('id', $id)->delete();
         }
     },
     'provider circuit breaker opens and resets' => function () use ($app): void {

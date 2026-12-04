@@ -22,6 +22,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('/login', [AdminController::class, 'authenticate'])->middleware('throttle:5,1')->name('authenticate');
     Route::post('/logout', [AdminController::class, 'logout'])->name('logout');
     Route::get('/queue', [AdminWorkspaceController::class, 'queue'])->middleware(AdminAccess::class.':list')->name('queue');
+    Route::get('/exports', [AdminController::class, 'exportJobs'])->middleware(AdminAccess::class.':read')->name('exports');
     Route::post('/scenario/preview/{key?}', [AdminController::class, 'preview'])->whereNumber('key')
         ->middleware(AdminAccess::class.':write')->name('scenario.preview');
     Route::middleware(AdminAccess::class.':admin')->group(function () {

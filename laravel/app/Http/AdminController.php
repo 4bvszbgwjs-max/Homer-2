@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Admin\AdminIdentity;
 use App\Admin\AdminAccounts;
 use App\Admin\SecurityPolicy;
 use App\Notifications\AdminSpreadsheet;
@@ -209,7 +210,7 @@ final class AdminController
         abort_unless(in_array($format, ['json', 'csv', 'xlsx'], true), 400);
         $actor = $request->attributes->get('admin');
         try {
-            $id = $exports->enqueue($type, $format, (string) ($actor->login ?? 'admin'));
+            $id = $exports->enqueue($type, $format, (string) ($actor->login ?? 'admin'), $actor->id ?? null);
         } catch (ValidationException $exception) {
             return back()->withErrors($exception->errors());
         }
@@ -228,7 +229,9 @@ final class AdminController
 
     public function downloadExport(Request $request, ExportJobs $exports, int $id): SymfonyResponse
     {
-        $job = $exports->ready($id);
+        $actor = $request->attributes->get('admin');
+        abort_if(! $actor instanceof AdminIdentity, 403);
+        $job = $exports->readyFor($id, $actor);
         abort_if($job === null, 404);
         $path = (string) ($job['path'] ?? '');
         $dir = (string) config('homer.export_dir', storage_path('app/exports'));
@@ -243,7 +246,6 @@ final class AdminController
             'xlsx' => AdminSpreadsheet::XLSX_TYPE,
             default => 'application/json',
         };
-        $actor = $request->attributes->get('admin');
         AdminAccounts::audit(
             (string) ($actor->login ?? 'admin'),
             'export_download',
@@ -256,6 +258,19 @@ final class AdminController
             'Content-Type' => $mime,
             'Cache-Control' => 'no-store',
         ])->deleteFileAfterSend();
+    }
+
+    public function exportJobs(Request $request, ExportJobs $exports): View
+    {
+        $actor = $request->attributes->get('admin');
+        abort_if(! $actor instanceof AdminIdentity, 403);
+
+        return view('admin', [
+            'resource' => null,
+            'panel' => 'exports',
+            'panelTitle' => 'Экспорты',
+            'exports' => $exports->listFor($actor),
+        ]);
     }
 
     public function import(Request $request, AdminTransfer $transfer, AdminSpreadsheet $sheets, string $resource): RedirectResponse
