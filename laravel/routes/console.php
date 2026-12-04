@@ -9,6 +9,7 @@ use App\Notifications\RabbitMq;
 use App\Http\MetricsSnapshot;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('homer:prepare {--limit=100}', function (PrepareSendings $prepare): int {
@@ -76,6 +77,10 @@ Schedule::command('homer:prepare')->everySecond()->runInBackground()->withoutOve
 Schedule::command('homer:deliver --limit='.(int) config('homer.deliver_batch'))->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
 Schedule::command('homer:exports --limit=5')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('homer:metrics-snapshot')->everyMinute()->withoutOverlapping(5)->onOneServer();
+Schedule::command('homer:prune-logs --days='.(int) config('homer.log_retention_days', 30))
+    ->dailyAt('03:15')->withoutOverlapping(5)->onOneServer();
+Schedule::command('homer:prune-runtime --days='.(int) config('homer.runtime_retention_days', 30))
+    ->dailyAt('03:30')->withoutOverlapping(5)->onOneServer();
 
 Artisan::command('homer:metrics-snapshot', function (MetricsSnapshot $snapshots): int {
     $snapshots->refresh();
@@ -106,6 +111,37 @@ Artisan::command('homer:purge-expired {--limit=1000} {--dry-run : Count eligible
 if (config('homer.purge_expired')) {
     Schedule::command('homer:purge-expired')->everyMinute()->withoutOverlapping(5)->onOneServer();
 }
+
+Artisan::command('homer:prune-runtime {--days=30} {--dry-run : Count runtime rows without deleting them}', function (): int {
+    $days = filter_var($this->option('days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);
+    if ($days === false) {
+        $this->error('The retention period must be between 1 and 3650 days.');
+
+        return 1;
+    }
+    $cutoff = now()->subDays($days);
+    $tables = [
+        'sessions' => DB::table('sessions')->where('last_activity', '<', $cutoff->timestamp),
+        'cache' => DB::table('cache')->where('expiration', '<', now()->timestamp),
+        'cache_locks' => DB::table('cache_locks')->where('expiration', '<', now()->timestamp),
+    ];
+    $counts = [];
+    foreach ($tables as $name => $query) {
+        $counts[$name] = Schema::hasTable($name) ? (clone $query)->count() : 0;
+    }
+    if ($this->option('dry-run')) {
+        $this->info("sessions: {$counts['sessions']}, cache: {$counts['cache']}, cache_locks: {$counts['cache_locks']}");
+
+        return 0;
+    }
+    $deleted = [];
+    foreach ($tables as $name => $query) {
+        $deleted[$name] = Schema::hasTable($name) ? $query->delete() : 0;
+    }
+    $this->info("Pruned sessions: {$deleted['sessions']}, cache: {$deleted['cache']}, cache_locks: {$deleted['cache_locks']}");
+
+    return 0;
+})->purpose('Delete expired sessions and cache rows');
 
 Artisan::command('homer:prune-logs {--days=30} {--dry-run : Count entries without deleting them}', function (): int {
     $days = filter_var($this->option('days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);

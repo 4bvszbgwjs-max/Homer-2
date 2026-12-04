@@ -131,6 +131,7 @@ check('consumer reconnects only on broker failures', str_contains($consumer, 'AM
 $console = $read('routes/console.php');
 check('log retention command exists', str_contains($console, 'homer:prune-logs'));
 check('metrics snapshot command is scheduled', str_contains($console, 'homer:metrics-snapshot'));
+check('runtime retention is scheduled', str_contains($console, 'homer:prune-runtime'));
 
 $directory = $read('app/Notifications/Directory.php');
 check('scenario description is bounded', str_contains($directory, "'description' => 'nullable|string|max:5000'"));

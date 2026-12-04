@@ -45,6 +45,8 @@ return [
     'metrics_channel_breakdown' => (bool) env('HOMER_METRICS_CHANNEL_BREAKDOWN', true),
     'response_timezone' => env('HOMER_RESPONSE_TIMEZONE', 'Europe/Moscow'),
     'purge_expired' => (bool) env('HOMER_PURGE_EXPIRED', false),
+    'log_retention_days' => max(1, (int) env('HOMER_LOG_RETENTION_DAYS', 30)),
+    'runtime_retention_days' => max(1, (int) env('HOMER_RUNTIME_RETENTION_DAYS', 30)),
     'provider_smtp_relays' => $parseEndpoints((string) env('HOMER_PROVIDER_SMTP_RELAYS', '')),
     'provider_amqp_brokers' => $parseEndpoints((string) env('HOMER_PROVIDER_AMQP_BROKERS', '')),
     'provider_amqp_allow_intake_broker' => (bool) env('HOMER_PROVIDER_AMQP_ALLOW_INTAKE_BROKER', false),
