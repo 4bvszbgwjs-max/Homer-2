@@ -14,22 +14,25 @@ final class MetricsController
 {
     private const STATUSES = ['NEW', 'READY', 'SENDING', 'SENT', 'UNSENT', 'UNDELIVERED', 'EXPIRED', 'DELIVERED', 'READ'];
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, MetricsSnapshot $snapshots): Response
     {
         $token = (string) config('homer.metrics_token');
         abort_if($token === '', 401, 'Monitoring token is not configured.', ['WWW-Authenticate' => 'Bearer']);
         abort_if(! hash_equals($token, (string) $request->bearerToken()),
             401, 'Authentication required.', ['WWW-Authenticate' => 'Bearer']);
 
-        $seconds = config('homer.metrics_cache_seconds');
-        $body = $seconds > 0
-            ? Cache::remember('homer:metrics:v1', $seconds, $this->collectMetrics(...))
-            : $this->collectMetrics();
+        $body = $snapshots->current();
+        if ($body === null) {
+            $seconds = config('homer.metrics_cache_seconds');
+            $body = $seconds > 0
+                ? Cache::remember('homer:metrics:v1', $seconds, $this->collectMetrics(...))
+                : $this->collectMetrics();
+        }
 
         return response($body, 200, ['Content-Type' => 'text/plain; version=0.0.4; charset=utf-8']);
     }
 
-    private function collectMetrics(): string
+    public function collectMetrics(): string
     {
         $channels = [];
         $statuses = [];

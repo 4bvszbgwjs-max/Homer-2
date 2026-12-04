@@ -130,6 +130,7 @@ check('consumer reconnects only on broker failures', str_contains($consumer, 'AM
 
 $console = $read('routes/console.php');
 check('log retention command exists', str_contains($console, 'homer:prune-logs'));
+check('metrics snapshot command is scheduled', str_contains($console, 'homer:metrics-snapshot'));
 
 $directory = $read('app/Notifications/Directory.php');
 check('scenario description is bounded', str_contains($directory, "'description' => 'nullable|string|max:5000'"));
@@ -141,7 +142,8 @@ check('directory tolerates legacy rules', str_contains($directory, "\$rule['isAc
 check('firebase cache key includes project', str_contains($providers, 'homer:firebase-token:') && str_contains($providers, 'project_id'));
 
 $resourceSource = $read('app/Notifications/Resource.php');
-check('json serialization tolerates null', str_contains($resourceSource, '=== null ? [] : json_decode'));
+check('json serialization tolerates null and invalid legacy values', str_contains($resourceSource, 'private function decodeJson')
+    && str_contains($resourceSource, 'Stored JSON field is invalid'));
 
 $prepare = $read('app/Notifications/PrepareSendings.php');
 check('missing scenario is reported', str_contains($prepare, "'scenario_missing'"));
@@ -154,6 +156,10 @@ check('delivery reuses the outer transaction', str_contains($deliverySource, 'DB
 check('list filters are bounded', str_contains($read('app/Http/NotificationController.php'), "'string|max:200'"));
 check('API pagination avoids an unconditional count', str_contains($read('app/Http/NotificationController.php'), 'simplePaginate')
     && str_contains($read('app/Http/NotificationController.php'), "'with_total'"));
+check('message channels are bounded', str_contains($read('app/Notifications/MessageIntake.php'), "'channels' => 'array|list|max:50'"));
+$resourceSource = $read('app/Notifications/Resource.php');
+check('stored JSON is decoded defensively', str_contains($resourceSource, 'private function decodeJson')
+    && str_contains($resourceSource, 'Stored JSON field is invalid'));
 check('statuses are a backed enum', str_contains($read('app/Notifications/Status.php'), 'enum Status: int'));
 check('firebase token cache is invalidated on 401', str_contains($providers, 'provider_http_401'));
 check('HSTS is sent for secure requests', str_contains($read('app/Http/SecurityHeaders.php'), 'Strict-Transport-Security'));

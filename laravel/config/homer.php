@@ -40,6 +40,7 @@ return [
     'readiness_check_broker' => (bool) env('HOMER_READINESS_CHECK_BROKER', true),
     'consumer_max_reconnects' => max(0, (int) env('HOMER_CONSUMER_MAX_RECONNECTS', 0)),
     'metrics_cache_seconds' => max(0, (int) env('HOMER_METRICS_CACHE_SECONDS', 10)),
+    'metrics_snapshot_ttl' => max(1, (int) env('HOMER_METRICS_SNAPSHOT_TTL', 120)),
     'metrics_token' => env('HOMER_METRICS_TOKEN'),
     'metrics_channel_breakdown' => (bool) env('HOMER_METRICS_CHANNEL_BREAKDOWN', true),
     'response_timezone' => env('HOMER_RESPONSE_TIMEZONE', 'Europe/Moscow'),

@@ -6,6 +6,7 @@ use App\Notifications\MessageIntake;
 use App\Notifications\PrepareSendings;
 use App\Notifications\PurgeExpired;
 use App\Notifications\RabbitMq;
+use App\Http\MetricsSnapshot;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -74,6 +75,14 @@ Artisan::command('homer:deliver {--limit=100}', function (DeliverSendings $deliv
 Schedule::command('homer:prepare')->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
 Schedule::command('homer:deliver --limit='.(int) config('homer.deliver_batch'))->everySecond()->runInBackground()->withoutOverlapping(15)->onOneServer();
 Schedule::command('homer:exports --limit=5')->everyMinute()->withoutOverlapping(5)->onOneServer();
+Schedule::command('homer:metrics-snapshot')->everyMinute()->withoutOverlapping(5)->onOneServer();
+
+Artisan::command('homer:metrics-snapshot', function (MetricsSnapshot $snapshots): int {
+    $snapshots->refresh();
+    $this->info('Metrics snapshot updated.');
+
+    return 0;
+})->purpose('Refresh the cached Prometheus metrics snapshot');
 
 Artisan::command('homer:purge-expired {--limit=1000} {--dry-run : Count eligible messages without deleting them}', function (PurgeExpired $purge): int {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
