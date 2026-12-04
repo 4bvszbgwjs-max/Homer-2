@@ -32,20 +32,20 @@ CREATE TABLE restore_probe (value text NOT NULL);
 INSERT INTO restore_probe (value) VALUES ('backup-restore-ok');
 SQL
 
-docker run --rm --network "$network" -v "$workdir:/backups" \
+docker run --rm --entrypoint sh --network "$network" -v "$workdir:/backups" \
     -e PGHOST="$postgres" -e PGPORT=5432 -e PGDATABASE=homer -e PGUSER=homer \
     -e PGPASSWORD=smoke-password -e BACKUP_DIR=/backups \
-    "$image" sh /usr/local/bin/backup-postgres.sh >/dev/null
+    "$image" /usr/local/bin/backup-postgres.sh >/dev/null
 
 dump="$(find "$workdir" -maxdepth 1 -name 'homer-*.dump' -type f | head -1)"
 test -n "$dump"
 
 docker exec -i "$postgres" psql -U homer -d homer -v ON_ERROR_STOP=1 -c 'DROP TABLE restore_probe;' >/dev/null
 
-docker run --rm --network "$network" -v "$workdir:/backups" \
+docker run --rm --entrypoint sh --network "$network" -v "$workdir:/backups" \
     -e PGHOST="$postgres" -e PGPORT=5432 -e PGDATABASE=homer -e PGUSER=homer \
     -e PGPASSWORD=smoke-password -e RESTORE_CONFIRM=yes \
-    "$image" sh /usr/local/bin/restore-postgres.sh "/backups/$(basename "$dump")" >/dev/null
+    "$image" /usr/local/bin/restore-postgres.sh "/backups/$(basename "$dump")" >/dev/null
 
 value="$(docker exec -i "$postgres" psql -U homer -d homer -Atc 'SELECT value FROM restore_probe;')"
 test "$value" = "backup-restore-ok"
