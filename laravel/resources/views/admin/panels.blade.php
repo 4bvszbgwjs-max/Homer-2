@@ -5,6 +5,24 @@
     @endif
 </div>
 
+@if ($panel === 'audit')
+    <section class="card">
+        <form method="get" action="{{ route('admin.audit') }}">
+            <div class="fields">
+                <div><label for="audit-actor">Пользователь</label><input id="audit-actor" name="actor" value="{{ $auditFilters['actor'] ?? '' }}" maxlength="128"></div>
+                <div><label for="audit-action">Действие</label><select id="audit-action" name="action">
+                    <option value="">Все действия</option>
+                    @foreach (['create'=>'Создание', 'update'=>'Изменение', 'delete'=>'Удаление', 'import'=>'Импорт', 'login_failed'=>'Неудачный вход', 'login_locked'=>'Блокировка входа'] as $value => $label)
+                        <option value="{{ $value }}" @selected(($auditFilters['action'] ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select></div>
+            </div>
+            <button class="button primary" type="submit">Показать</button>
+            <a class="button outline" href="{{ route('admin.audit') }}">Сбросить</a>
+        </form>
+    </section>
+@endif
+
 @if ($panel === 'exports')
     <section class="card table-wrap" aria-label="История экспортов">
         <table>

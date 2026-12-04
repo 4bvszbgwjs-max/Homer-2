@@ -62,11 +62,24 @@ final class AdminWorkspaceController
         return $number;
     }
 
-    public function audit(): View
+    public function audit(Request $request): View
     {
+        $actorInput = $request->query('actor');
+        $actor = is_string($actorInput) ? trim($actorInput) : '';
+        $actionInput = $request->query('action');
+        $action = is_string($actionInput) ? $actionInput : '';
+        $query = DB::table('admin_audit')->orderByDesc('id');
+        if ($actor !== '') {
+            $query->where('actor', 'like', '%'.addcslashes(mb_substr($actor, 0, 128), '\\%_').'%');
+        }
+        if (in_array($action, ['create', 'update', 'delete', 'import', 'login_failed', 'login_locked'], true)) {
+            $query->where('action', $action);
+        }
+
         return view('admin', [
             'resource' => null, 'panel' => 'audit', 'panelTitle' => 'Журнал действий',
-            'audit' => DB::table('admin_audit')->orderByDesc('id')->paginate(25),
+            'audit' => $query->paginate(25)->withQueryString(),
+            'auditFilters' => ['actor' => $actor, 'action' => $action],
         ]);
     }
 

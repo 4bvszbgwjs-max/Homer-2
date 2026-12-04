@@ -133,6 +133,7 @@ check('log retention command exists', str_contains($console, 'homer:prune-logs')
 check('metrics snapshot command is scheduled', str_contains($console, 'homer:metrics-snapshot'));
 check('runtime retention is scheduled', str_contains($console, 'homer:prune-runtime'));
 check('backup healthcheck is configured', str_contains((string) file_get_contents(__DIR__.'/../compose.yaml'), 'backup-health.sh'));
+check('admin audit UI exposes filters', str_contains((string) file_get_contents(__DIR__.'/../resources/views/admin/panels.blade.php'), 'audit-actor'));
 
 $directory = $read('app/Notifications/Directory.php');
 check('scenario description is bounded', str_contains($directory, "'description' => 'nullable|string|max:5000'"));

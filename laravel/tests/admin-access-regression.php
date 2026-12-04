@@ -3,6 +3,7 @@
 use App\Admin\AdminAccounts;
 use App\Http\AdminAccess;
 use App\Http\AdminController;
+use App\Http\AdminWorkspaceController;
 use App\Notifications\AdminTransfer;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
@@ -105,6 +106,13 @@ try {
     $admin = $sessionRequest();
     if (! $accounts->authenticate($admin, 'test-admin', 'personal-test-password')) {
         throw new RuntimeException('Administrative login failed.');
+    }
+    $auditView = $app->make(AdminWorkspaceController::class)->audit(
+        Request::create('/admin/audit', 'GET', ['actor' => 'test-admin', 'action' => 'create']),
+    );
+    $auditPage = $auditView->getData()['audit'] ?? null;
+    if (! $auditPage instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator || $auditPage->total() < 1) {
+        throw new RuntimeException('The admin audit screen did not return filtered entries.');
     }
     $recipient = DB::table('recipients')->insertGetId([
         'phone' => 'review-fixture', 'email' => 'old@example.invalid',
