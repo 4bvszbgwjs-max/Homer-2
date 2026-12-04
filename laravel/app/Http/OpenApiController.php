@@ -17,6 +17,8 @@ final class OpenApiController
             ['name' => 'page', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1]],
             ['name' => 'limit', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1000],
                 'description' => 'Limits the returned records. meta.limit reports the effective page size (default 100).'],
+            ['name' => 'with_total', 'in' => 'query', 'schema' => ['type' => 'boolean'],
+                'description' => 'Adds meta.total, but runs an extra COUNT(*) query. Omit it for large result sets.'],
         ];
 
         $ping = $this->operation('getPing', 200);

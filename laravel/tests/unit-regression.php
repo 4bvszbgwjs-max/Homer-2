@@ -152,6 +152,8 @@ check('prepare quarantines invalid scenario JSON', str_contains($prepare, 'catch
 $deliverySource = $read('app/Notifications/DeliverSendings.php');
 check('delivery reuses the outer transaction', str_contains($deliverySource, 'DB::connection()->transactionLevel()'));
 check('list filters are bounded', str_contains($read('app/Http/NotificationController.php'), "'string|max:200'"));
+check('API pagination avoids an unconditional count', str_contains($read('app/Http/NotificationController.php'), 'simplePaginate')
+    && str_contains($read('app/Http/NotificationController.php'), "'with_total'"));
 check('statuses are a backed enum', str_contains($read('app/Notifications/Status.php'), 'enum Status: int'));
 check('firebase token cache is invalidated on 401', str_contains($providers, 'provider_http_401'));
 check('HSTS is sent for secure requests', str_contains($read('app/Http/SecurityHeaders.php'), 'Strict-Transport-Security'));
