@@ -55,7 +55,9 @@ final class AdminWorkspaceController
             return null;
         }
         $number = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        abort_if($number === false, 404);
+        if ($number === false) {
+            abort(404);
+        }
 
         return $number;
     }

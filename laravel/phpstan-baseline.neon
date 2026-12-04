@@ -13,18 +13,6 @@ parameters:
 			path: app/Admin/AdminAccounts.php
 
 		-
-			message: '#^Cannot access property \$role on object\|null\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Http/AdminAccess.php
-
-		-
-			message: '#^Method App\\Http\\AdminAccess\:\:handle\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Http/AdminAccess.php
-
-		-
 			message: '#^Access to an undefined property object\:\:\$attempts\.$#'
 			identifier: property.notFound
 			count: 1
@@ -39,24 +27,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property object\:\:\$retryAt\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Http/AdminController.php
-
-		-
-			message: '#^Cannot call method get\(\) on array\<Illuminate\\Http\\UploadedFile\>\|Illuminate\\Http\\UploadedFile\|null\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Http/AdminController.php
-
-		-
-			message: '#^Cannot call method getClientOriginalExtension\(\) on array\<Illuminate\\Http\\UploadedFile\>\|Illuminate\\Http\\UploadedFile\|null\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Http/AdminController.php
-
-		-
-			message: '#^Cannot call method getPathname\(\) on array\<Illuminate\\Http\\UploadedFile\>\|Illuminate\\Http\\UploadedFile\|null\.$#'
-			identifier: method.nonObject
 			count: 1
 			path: app/Http/AdminController.php
 
@@ -91,12 +61,6 @@ parameters:
 			path: app/Http/AdminController.php
 
 		-
-			message: '#^Parameter \#1 \$body of static method App\\Http\\JsonPayload\:\:objects\(\) expects string, string\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/AdminController.php
-
-		-
 			message: '#^Parameter \#4 \$reference of static method App\\Admin\\AdminAccounts\:\:audit\(\) expects string\|null, array\|string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -107,18 +71,6 @@ parameters:
 			identifier: encapsedStringPart.nonString
 			count: 1
 			path: app/Http/AdminController.php
-
-		-
-			message: '#^Method App\\Http\\AdminWorkspaceController\:\:accountId\(\) should return int\|null but returns int\<1, max\>\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/AdminWorkspaceController.php
-
-		-
-			message: '#^Cannot cast object\|string to string\.$#'
-			identifier: cast.string
-			count: 2
-			path: app/Http/AuditApiMutation.php
 
 		-
 			message: '#^Method App\\Http\\DirectoryController\:\:object\(\) return type has no value type specified in iterable type array\.$#'
@@ -211,12 +163,6 @@ parameters:
 			path: app/Http/NotificationController.php
 
 		-
-			message: '#^Method App\\Http\\NotificationRecordsController\:\:id\(\) should return int but returns int\<1, max\>\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/NotificationRecordsController.php
-
-		-
 			message: '#^Method App\\Http\\NotificationRecordsController\:\:respond\(\) has parameter \$data with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -245,12 +191,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: app/Http/OpenApiController.php
-
-		-
-			message: '#^Cannot cast array\|string\|null to string\.$#'
-			identifier: cast.string
-			count: 2
-			path: app/Http/VerifyCallbackSignature.php
 
 		-
 			message: '#^Method App\\Notifications\\AdminSpreadsheet\:\:columns\(\) return type has no value type specified in iterable type array\.$#'

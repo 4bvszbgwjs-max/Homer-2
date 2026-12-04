@@ -16,11 +16,18 @@ final class VerifyCallbackSignature
     {
         $secret = config('homer.callback_secret');
         if (! is_string($secret) || $secret === '') {
+            if (app()->environment() === 'production') {
+                return $this->reject();
+            }
+            logger()->warning('Callback HMAC is disabled because HOMER_CALLBACK_SECRET is empty.');
+
             return $next($request);
         }
 
-        $timestamp = (string) $request->header('X-Callback-Timestamp', '');
-        $signature = (string) $request->header('X-Callback-Signature', '');
+        $timestampHeader = $request->header('X-Callback-Timestamp', '');
+        $signatureHeader = $request->header('X-Callback-Signature', '');
+        $timestamp = is_string($timestampHeader) ? $timestampHeader : '';
+        $signature = is_string($signatureHeader) ? $signatureHeader : '';
         $body = $request->getContent();
         if (! CallbackSignature::verify($secret, $timestamp, $body, $signature)) {
             return $this->reject();

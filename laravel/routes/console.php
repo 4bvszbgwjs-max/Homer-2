@@ -31,6 +31,8 @@ Artisan::command('homer:exports {--limit=5}', function (ExportJobs $exports): in
         return 1;
     }
 
+    $cleaned = $exports->cleanup();
+    $this->info('Removed expired exports: '.$cleaned);
     $this->info('Processed exports: '.$exports->batch($limit));
 
     return 0;

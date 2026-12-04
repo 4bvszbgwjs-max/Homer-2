@@ -20,7 +20,10 @@ if [ -z "$source" ] || [ ! -f "$source" ]; then
 fi
 
 if [ -f "$source.sha256" ]; then
-  sha256sum -c "$source.sha256"
+  (
+    cd "$(dirname "$source")"
+    sha256sum -c "$(basename "$source").sha256"
+  )
 fi
 
 cleanup=""

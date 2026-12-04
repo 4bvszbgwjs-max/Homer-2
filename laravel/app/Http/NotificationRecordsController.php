@@ -47,7 +47,9 @@ final class NotificationRecordsController
     private function id(string $key): int
     {
         $id = filter_var($key, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        abort_if($id === false, 404);
+        if ($id === false) {
+            abort(404);
+        }
 
         return $id;
     }

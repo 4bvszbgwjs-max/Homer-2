@@ -30,7 +30,10 @@ if [ -n "$BACKUP_ENCRYPTION_KEY" ]; then
   file="$encrypted"
 fi
 
-sha256sum "$file" > "$file.sha256"
+(
+  cd "$BACKUP_DIR"
+  sha256sum "$(basename "$file")" > "$(basename "$file").sha256"
+)
 
 if [ -n "$BACKUP_RCLONE_REMOTE" ]; then
   command -v rclone >/dev/null 2>&1 || {

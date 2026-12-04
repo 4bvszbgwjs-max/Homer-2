@@ -208,14 +208,25 @@ final class AdminController
         $format = (string) $request->input('format', 'xlsx');
         abort_unless(in_array($format, ['json', 'csv', 'xlsx'], true), 400);
         $actor = $request->attributes->get('admin');
-        $id = $exports->enqueue($type, $format, (string) ($actor->login ?? 'admin'));
+        try {
+            $id = $exports->enqueue($type, $format, (string) ($actor->login ?? 'admin'));
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors());
+        }
+        AdminAccounts::audit(
+            (string) ($actor->login ?? 'admin'),
+            'export_async',
+            $type->value,
+            $format,
+            actorId: $actor->id ?? null,
+        );
 
         return redirect()->route('admin.directory', ['resource' => $resource])
             ->with('status', "Экспорт #{$id} поставлен в очередь.")
             ->with('export_download', route('admin.export.download', ['id' => $id]));
     }
 
-    public function downloadExport(ExportJobs $exports, int $id): SymfonyResponse
+    public function downloadExport(Request $request, ExportJobs $exports, int $id): SymfonyResponse
     {
         $job = $exports->ready($id);
         abort_if($job === null, 404);
@@ -232,8 +243,19 @@ final class AdminController
             'xlsx' => AdminSpreadsheet::XLSX_TYPE,
             default => 'application/json',
         };
+        $actor = $request->attributes->get('admin');
+        AdminAccounts::audit(
+            (string) ($actor->login ?? 'admin'),
+            'export_download',
+            'export',
+            (string) $id,
+            actorId: $actor->id ?? null,
+        );
 
-        return response()->download($real, $name, ['Content-Type' => $mime])->deleteFileAfterSend();
+        return response()->download($real, $name, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'no-store',
+        ])->deleteFileAfterSend();
     }
 
     public function import(Request $request, AdminTransfer $transfer, AdminSpreadsheet $sheets, string $resource): RedirectResponse
@@ -241,9 +263,16 @@ final class AdminController
         $request->validate(['records' => 'required|file|max:2048']);
         try {
             $file = $request->file('records');
+            if (! $file instanceof \Illuminate\Http\UploadedFile) {
+                throw ValidationException::withMessages(['records' => 'Загрузите файл JSON, CSV или XLSX.']);
+            }
             $type = Resource::from($resource);
+            $contents = $file->get();
+            if (! is_string($contents)) {
+                throw ValidationException::withMessages(['records' => 'Не удалось прочитать загруженный файл.']);
+            }
             $rows = match (strtolower($file->getClientOriginalExtension())) {
-                'json' => JsonPayload::objects($file->get()),
+                'json' => JsonPayload::objects($contents),
                 'csv', 'xlsx' => $sheets->read($type, $file->getPathname(), strtolower($file->getClientOriginalExtension())),
                 default => throw ValidationException::withMessages(['records' => 'Загрузите файл JSON, CSV или XLSX.']),
             };

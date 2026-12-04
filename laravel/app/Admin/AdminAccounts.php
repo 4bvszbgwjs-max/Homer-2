@@ -28,15 +28,14 @@ final class AdminAccounts
         return $this->query()->exists();
     }
 
-    public function identity(Request $request): ?object
+    public function identity(Request $request): ?AdminIdentity
     {
         $session = $request->session()->get('signal_admin');
         if (is_array($session) && isset($session['id'], $session['signature'])) {
+            /** @var object{id: int, login: string, role: string, session_version: string, password_hash?: string}|null $account */
             $account = $this->query()->where('id', $session['id'])->where('active', true)->first();
             if ($account !== null && hash_equals($this->signature($account), $session['signature'])) {
-                unset($account->password_hash, $account->session_version);
-
-                return $account;
+                return new AdminIdentity((string) $account->login, (string) $account->role, (int) $account->id);
             }
 
             return null;
@@ -47,7 +46,7 @@ final class AdminAccounts
         if (is_string($hash) && $hash !== '' && is_string($signature)
             && hash_equals(hash('sha256', $hash), $signature) && ! $this->requiresLogin()
             && $this->legacyLoginAllowed()) {
-            return (object) ['login' => 'legacy', 'role' => 'admin'];
+            return new AdminIdentity('legacy', 'admin');
         }
 
         return null;

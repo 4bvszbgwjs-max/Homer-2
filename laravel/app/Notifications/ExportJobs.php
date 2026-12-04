@@ -13,17 +13,25 @@ final class ExportJobs
 
     public function enqueue(Resource $resource, string $format, string $requestedBy): int
     {
+        if (! in_array($format, ['csv', 'json', 'xlsx'], true)) {
+            throw new \InvalidArgumentException('unsupported_export_format');
+        }
+        // The synchronous path has a row cap; the queue must enforce the same cap.
+        $this->sheets->assertExportable($resource);
+
         return (int) DB::table('export_jobs')->insertGetId([
             'resource' => $resource->value,
             'format' => $format,
             'status' => 'queued',
             'requestedBy' => $requestedBy,
+            'attempts' => 0,
             'createdAt' => now(),
         ]);
     }
 
     public function batch(int $limit): int
     {
+        $this->releaseExpired();
         $handled = 0;
         while ($handled < $limit && ($job = $this->claim()) !== null) {
             $handled++;
@@ -34,18 +42,48 @@ final class ExportJobs
                     'status' => 'ready',
                     'path' => $path,
                     'error' => null,
+                    'leaseUntil' => null,
                     'completedAt' => now(),
+                    'updatedAt' => now(),
                 ]);
             } catch (Throwable $error) {
+                $attempts = (int) $job->attempts;
+                $failed = $attempts >= $this->maxAttempts();
                 DB::table('export_jobs')->where('id', $job->id)->update([
-                    'status' => 'failed',
+                    'status' => $failed ? 'failed' : 'queued',
+                    'path' => null,
                     'error' => $error::class,
-                    'completedAt' => now(),
+                    'leaseUntil' => $failed ? null : now()->addSeconds($this->retryDelay($attempts)),
+                    'completedAt' => $failed ? now() : null,
+                    'updatedAt' => now(),
                 ]);
             }
         }
 
         return $handled;
+    }
+
+    /**
+     * Remove completed jobs and their files after the retention period.
+     */
+    public function cleanup(?int $days = null): int
+    {
+        $days = max(1, $days ?? (int) config('homer.export_retention_days', 7));
+        $cutoff = now()->subDays($days);
+        $rows = DB::table('export_jobs')
+            ->whereNotNull('completedAt')
+            ->where('completedAt', '<', $cutoff)
+            ->orderBy('id')
+            ->limit(1000)
+            ->get(['id', 'path']);
+        $removed = 0;
+        foreach ($rows as $row) {
+            $this->removeFile((string) ($row->path ?? ''));
+            DB::table('export_jobs')->where('id', $row->id)->delete();
+            $removed++;
+        }
+
+        return $removed;
     }
 
     /** @return array<string, mixed>|null */
@@ -56,18 +94,65 @@ final class ExportJobs
         return $row === null ? null : (array) $row;
     }
 
-    /** @return object{id: int, resource: string, format: string}|null */
+    /** @return object{id: int, resource: string, format: string, attempts: int}|null */
     private function claim(): ?object
     {
+        $now = now();
+        $lease = $now->copy()->addMinutes(5);
+
         return DB::selectOne(<<<'SQL'
             UPDATE export_jobs
-            SET status = 'running', "startedAt" = ?, "completedAt" = NULL
+            SET status = 'running', "startedAt" = COALESCE("startedAt", ?), "completedAt" = NULL,
+                attempts = attempts + 1, "leaseUntil" = ?, "updatedAt" = ?
             WHERE id = (
-                SELECT id FROM export_jobs WHERE status = 'queued'
+                SELECT id FROM export_jobs
+                WHERE (
+                    (status = 'queued' AND ("leaseUntil" IS NULL OR "leaseUntil" <= ?))
+                    OR (status = 'running' AND "leaseUntil" IS NOT NULL AND "leaseUntil" < ?)
+                )
+                AND attempts < ?
                 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             RETURNING *
-            SQL, [now()], false);
+            SQL, [$now, $lease, $now, $now, $now, $this->maxAttempts()], false);
+    }
+
+    private function releaseExpired(): void
+    {
+        $now = now();
+        DB::table('export_jobs')
+            ->where('status', 'running')
+            ->where('leaseUntil', '<', $now)
+            ->where('attempts', '>=', $this->maxAttempts())
+            ->update([
+                'status' => 'failed',
+                'error' => 'lease_expired',
+                'leaseUntil' => null,
+                'completedAt' => $now,
+                'updatedAt' => $now,
+            ]);
+    }
+
+    private function retryDelay(int $attempts): int
+    {
+        return min(300, 15 * (2 ** max(0, $attempts - 1)));
+    }
+
+    private function maxAttempts(): int
+    {
+        return max(1, (int) config('homer.export_max_attempts', 3));
+    }
+
+    private function removeFile(string $path): void
+    {
+        if ($path === '') {
+            return;
+        }
+        $root = realpath((string) config('homer.export_dir', storage_path('app/exports')));
+        $real = realpath($path);
+        if ($root !== false && $real !== false && str_starts_with($real, $root.DIRECTORY_SEPARATOR)) {
+            @unlink($real);
+        }
     }
 
     private function write(Resource $resource, string $format, int $id): string

@@ -22,8 +22,10 @@ final class AuditApiMutation
         }
 
         try {
-            $resource = (string) ($request->route('resource') ?? $request->route('record') ?? 'api');
+            $resource = $request->route('resource') ?? $request->route('record') ?? 'api';
+            $resource = is_string($resource) ? $resource : 'api';
             $reference = $request->route('key');
+            $reference = is_scalar($reference) ? (string) $reference : null;
             AdminAccounts::audit(
                 'api',
                 strtolower($request->method()),

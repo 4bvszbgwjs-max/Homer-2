@@ -47,6 +47,9 @@ x-homer: &homer
     HOMER_PROVIDER_BREAKER_COOLDOWN: ${HOMER_PROVIDER_BREAKER_COOLDOWN:-60}
     HOMER_ENFORCE_CONSENT: ${HOMER_ENFORCE_CONSENT:-true}
     HOMER_EXPORT_MAX_ROWS: ${HOMER_EXPORT_MAX_ROWS:-10000}
+    HOMER_EXPORT_MAX_ATTEMPTS: ${HOMER_EXPORT_MAX_ATTEMPTS:-3}
+    HOMER_EXPORT_RETENTION_DAYS: ${HOMER_EXPORT_RETENTION_DAYS:-7}
+    HOMER_ADMIN_EXPORT_RATE_LIMIT: ${HOMER_ADMIN_EXPORT_RATE_LIMIT:-10}
     HOMER_EXPORT_DIR: /data/exports
     HOMER_READINESS_CHECK_BROKER: ${HOMER_READINESS_CHECK_BROKER:-true}
     HOMER_CONSUMER_MAX_RECONNECTS: ${HOMER_CONSUMER_MAX_RECONNECTS:-0}
@@ -148,7 +151,10 @@ services:
         condition: service_healthy
 
   backup:
-    image: ${HOMER_POSTGRES_IMAGE:-postgres:16-alpine}
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+    image: homer-backup:local
     profiles: ["backup"]
     restart: unless-stopped
     environment:
@@ -164,7 +170,6 @@ services:
       BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
     volumes:
       - postgres_backups:/backups
-      - ./scripts/backup-postgres.sh:/usr/local/bin/backup-postgres.sh:ro
     entrypoint: ["/bin/sh", "-c"]
     command: ["while true; do sh /usr/local/bin/backup-postgres.sh; sleep \"$$BACKUP_INTERVAL_SECONDS\"; done"]
     depends_on:

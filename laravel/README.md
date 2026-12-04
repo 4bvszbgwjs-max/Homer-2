@@ -11,7 +11,7 @@ php artisan migrate
 php artisan octane:start --server=frankenphp --host=127.0.0.1 --port=8000
 ```
 
-Перед миграцией задайте параметры PostgreSQL в локальном `.env`. Для API задайте случайный токен в `HOMER_API_TOKEN`. Например, его можно сгенерировать командой `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`.
+Перед миграцией задайте параметры PostgreSQL в локальном `.env`. Для API задайте случайный токен в `HOMER_API_TOKEN`, отдельный токен колбэков в `HOMER_CALLBACK_API_TOKEN` и отдельный секрет подписи в `HOMER_CALLBACK_SECRET`. В production все три значения обязательны, а токены должны различаться. Секрет можно сгенерировать командой `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`.
 
 Для временного входа в `/admin` до создания первого личного аккаунта можно задать хеш общего пароля в `HOMER_ADMIN_PASSWORD_HASH`. Блок ниже читает пароль из терминала и выводит хеш. Хеш в `.env` заключите в одинарные кавычки.
 
@@ -60,7 +60,7 @@ php scripts/seed-synthetic.php \
   --app-key=base64:...
 ```
 
-Перед запуском примените миграции. Скрипт удаляет только ранее созданные им строки с префиксом `synthetic-` и его можно запускать повторно. Каналы указывают на `example.invalid`, поэтому реальная доставка по ним намеренно не работает — данные предназначены для интерфейса и API. Тестовый администратор: `synthetic-admin`, пароль по умолчанию `Synthetic-Password-123!` (меняется через `--admin-password`).
+Перед запуском примените миграции. Скрипт удаляет только ранее созданные им строки с префиксом `synthetic-` и его можно запускать повторно. Каналы указывают на `example.invalid`, поэтому реальная доставка по ним намеренно не работает — данные предназначены для интерфейса и API. Скрипт отказывается работать при `APP_ENV=production`, а пароль тестового администратора `synthetic-admin` обязателен: передайте его через `--admin-password` или `SYNTHETIC_ADMIN_PASSWORD` (минимум 12 символов). Пароль по умолчанию не задаётся и не печатается.
 
 | Роль | Права |
 | --- | --- |
@@ -98,11 +98,11 @@ docker compose --env-file .env.compose up -d --wait
 
 - `APP_KEY` состоит из префикса `base64:` и результата `openssl rand -base64 32`. Храните этот ключ вместе с резервными копиями базы. Он нужен для чтения зашифрованных настроек каналов.
 - `POSTGRES_PASSWORD` и `RABBITMQ_PASSWORD` заполните разными результатами `openssl rand -hex 24`. Для пароля RabbitMQ используется шестнадцатеричный формат, чтобы он корректно входил в AMQP URL.
-- Для `HOMER_API_TOKEN` используйте результат `openssl rand -hex 32`. Если для первоначального входа нужен общий пароль, задайте `HOMER_ADMIN_PASSWORD_HASH` в одинарных кавычках по инструкции выше.
+- Для `HOMER_API_TOKEN` используйте результат `openssl rand -hex 32`. Для `HOMER_CALLBACK_API_TOKEN` и `HOMER_CALLBACK_SECRET` задайте другие случайные значения. Без них production-приложение не стартует. Если для первоначального входа нужен общий пароль, задайте `HOMER_ADMIN_PASSWORD_HASH` в одинарных кавычках по инструкции выше.
 
 Чтобы использовать готовый образ, укажите его в `HOMER_IMAGE` и пропустите сборку. Команды `docker compose --env-file .env.compose ps -a` и `docker compose --env-file .env.compose logs migrate web consumer scheduler` показывают состояние процессов. Остановка через `docker compose --env-file .env.compose down` сохраняет именованные тома. При обновлении старой установки, где RabbitMQ запускался без фиксированного имени узла, перенесите данные брокера на узел `rabbit@rabbitmq` перед пересозданием контейнера.
 
-В окружении `production` и при внешнем `DB_HOST` в Compose по умолчанию требуется TLS для PostgreSQL. Для корпоративной БД задайте `DB_SSLMODE=verify-full` и `DB_SSLROOTCERT` с путём к доверенному CA внутри каждого контейнера. Встроенная PostgreSQL с хостом `postgres` в отдельной сети Compose получает `disable` автоматически. При переходе на внешний хост проверьте, что в старом `.env.compose` не осталось явно заданного `DB_SSLMODE=disable`. Compose и `.env.compose.example` уже используют `SESSION_DRIVER=database` и `CACHE_STORE=database` (общее хранилище создаёт миграция `2026_01_13`); для одной реплики можно вернуть `file`. Все реплики должны использовать одинаковый `APP_KEY`.
+В окружении `production` и при внешнем `DB_HOST` в Compose по умолчанию требуется TLS для PostgreSQL. Для корпоративной БД задайте `DB_SSLMODE=verify-full` и `DB_SSLROOTCERT` с путём к доверенному CA внутри каждого контейнера. Встроенная PostgreSQL с хостом `postgres` в отдельной сети Compose получает `disable` автоматически. При переходе на внешний хост проверьте, что в старом `.env.compose` не осталось явно заданного `DB_SSLMODE=disable`. Compose и `.env.compose.example` уже используют `SESSION_DRIVER=database` и `CACHE_STORE=database` (общее хранилище создаёт миграция `2026_01_13`); для одной реплики можно вернуть `file`. Все реплики должны использовать одинаковый `APP_KEY`. В production требуется `SESSION_SECURE_COOKIE=true`; приложение откажется стартовать с небезопасной cookie.
 
 ## Приёмка в тестовой среде
 

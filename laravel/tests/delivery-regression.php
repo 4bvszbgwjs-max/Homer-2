@@ -1,11 +1,13 @@
 <?php
 
 use App\Notifications\DeliveryFailure;
+use App\Notifications\ExportJobs;
 use App\Notifications\PrepareSendings;
 use App\Notifications\ProviderAmqpEndpoint;
 use App\Notifications\ProviderDns;
 use App\Notifications\ProviderHttpEndpoint;
 use App\Notifications\Providers;
+use App\Notifications\Resource;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request as ProviderRequest;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
@@ -745,6 +748,70 @@ $cases = [
             throw new RuntimeException('The asynchronous export did not produce a ready file.');
         }
         @unlink($job->path);
+    },
+    'asynchronous export honors the configured row cap' => function () use ($app, $createChannel): void {
+        $createChannel();
+        $createChannel();
+        $previous = config('homer.export_max_rows');
+        config(['homer.export_max_rows' => 1]);
+        try {
+            try {
+                $app->make(ExportJobs::class)->enqueue(Resource::Channel, 'json', 'regression');
+                throw new RuntimeException('The export queue accepted a snapshot above the row cap.');
+            } catch (ValidationException) {
+                // Expected: the queued path must use the same cap as the synchronous path.
+            }
+        } finally {
+            config(['homer.export_max_rows' => $previous]);
+        }
+    },
+    'asynchronous export recovers an expired lease' => function () use ($app): void {
+        $id = DB::table('export_jobs')->insertGetId([
+            'resource' => 'channel',
+            'format' => 'json',
+            'status' => 'running',
+            'requestedBy' => 'regression',
+            'attempts' => 1,
+            'leaseUntil' => now()->subMinute(),
+            'startedAt' => now()->subMinutes(10),
+            'createdAt' => now()->subMinutes(10),
+        ]);
+        $handled = $app->make(ExportJobs::class)->batch(1);
+        $job = DB::table('export_jobs')->find($id);
+        if ($handled !== 1 || $job === null || $job->status !== 'ready'
+            || (int) $job->attempts !== 2 || ! is_string($job->path) || ! is_file($job->path)) {
+            throw new RuntimeException('An expired export lease was not reclaimed and completed.');
+        }
+        @unlink($job->path);
+    },
+    'asynchronous export cleanup removes expired completed jobs' => function () use ($app): void {
+        $dir = (string) config('homer.export_dir', storage_path('app/exports'));
+        if (! is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $path = $dir.'/cleanup-'.Str::uuid().'.json';
+        file_put_contents($path, "[]\n");
+        $id = DB::table('export_jobs')->insertGetId([
+            'resource' => 'channel',
+            'format' => 'json',
+            'status' => 'ready',
+            'path' => $path,
+            'requestedBy' => 'regression',
+            'attempts' => 1,
+            'createdAt' => now()->subDays(30),
+            'completedAt' => now()->subDays(30),
+        ]);
+        $previous = config('homer.export_retention_days');
+        config(['homer.export_retention_days' => 1]);
+        try {
+            $app->make(ExportJobs::class)->cleanup();
+            if (is_file($path) || DB::table('export_jobs')->where('id', $id)->exists()) {
+                throw new RuntimeException('Expired export files or rows were not cleaned up.');
+            }
+        } finally {
+            config(['homer.export_retention_days' => $previous]);
+            @unlink($path);
+        }
     },
     'provider circuit breaker opens and resets' => function () use ($app): void {
         $channel = 'circuit-'.Str::lower(Str::random(8));

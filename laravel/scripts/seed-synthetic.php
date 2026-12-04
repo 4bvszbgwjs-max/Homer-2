@@ -30,11 +30,26 @@ $user = setting($options, $env, 'user', 'DB_USERNAME', 'homer');
 $password = setting($options, $env, 'password', 'DB_PASSWORD', '');
 $sslmode = setting($options, $env, 'sslmode', 'DB_SSLMODE', '');
 $appKey = setting($options, $env, 'app-key', 'APP_KEY', '');
-$adminPassword = setting($options, $env, 'admin-password', 'SYNTHETIC_ADMIN_PASSWORD', 'Synthetic-Password-123!');
+$environment = strtolower(setting($options, $env, 'environment', 'APP_ENV', 'local'));
+$adminPassword = setting($options, $env, 'admin-password', 'SYNTHETIC_ADMIN_PASSWORD', '');
+
+if ($environment === 'production') {
+    fwrite(STDERR, "Refusing to seed synthetic data into a production environment.\n");
+    exit(1);
+}
 
 if ($appKey === '') {
     fwrite(STDERR, "APP_KEY is required to encrypt synthetic channel settings.\n");
     fwrite(STDERR, "Set APP_KEY in .env or pass --app-key=base64:...\n");
+    exit(1);
+}
+
+if ($adminPassword === '') {
+    fwrite(STDERR, "Set --admin-password=... or SYNTHETIC_ADMIN_PASSWORD. No default password is provided.\n");
+    exit(1);
+}
+if (strlen($adminPassword) < 12) {
+    fwrite(STDERR, "The synthetic administrator password must be at least 12 characters.\n");
     exit(1);
 }
 
@@ -85,7 +100,7 @@ printf(
     count($sendings),
     30,
 );
-printf("Admin login: synthetic-admin / %s\n", $adminPassword);
+printf("Admin login: synthetic-admin (password supplied at runtime; it is not printed).\n");
 
 function usage(): void
 {
@@ -100,7 +115,8 @@ Options:
   --password=PASSWORD    Database password (default: DB_PASSWORD)
   --sslmode=MODE         PostgreSQL sslmode (default: DB_SSLMODE)
   --app-key=KEY          Laravel APP_KEY, base64:... (default: APP_KEY)
-  --admin-password=PASS  Password for synthetic-admin
+  --environment=ENV      Refuse production (default: APP_ENV or local)
+  --admin-password=PASS  Required synthetic-admin password (12+ characters)
   --help                 Show this help
 
 Reads .env in the Laravel root when present. The script is repeatable:

@@ -41,7 +41,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/{resource}/export', [AdminController::class, 'export'])
         ->whereIn('resource', [...$editable, 'eventlog'])->middleware(AdminAccess::class.':read')->name('export');
     Route::post('/{resource}/export-async', [AdminController::class, 'exportAsync'])
-        ->whereIn('resource', [...$editable, 'eventlog'])->middleware(AdminAccess::class.':read')->name('export.async');
+        ->whereIn('resource', [...$editable, 'eventlog'])
+        ->middleware([AdminAccess::class.':read', 'throttle:admin-export'])->name('export.async');
     Route::get('/exports/{id}/download', [AdminController::class, 'downloadExport'])
         ->whereNumber('id')->middleware(AdminAccess::class.':read')->name('export.download');
     Route::post('/{resource}/import', [AdminController::class, 'import'])

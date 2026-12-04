@@ -25,6 +25,9 @@ final class ProviderDns
         $addresses = [];
         foreach ($literalIp === false ? $this->resolve($host) : [$literalIp] as $ip) {
             $binary = @inet_pton($ip);
+            if ($binary === false) {
+                throw new DeliveryFailure('provider_address_not_allowed');
+            }
             $allowed = $pin !== null
                 ? $binary === $pin
                 : ($this->isPublicAddress($ip) || ($trustedBroker && $this->isPrivateAddress($binary)));
