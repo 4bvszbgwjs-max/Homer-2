@@ -16,11 +16,15 @@ use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Email;
+use Throwable;
 
 final class Providers
 {
     /** @var \WeakMap<object, object> */
     private \WeakMap $plainMessages;
+
+    /** @var array<string, EsmtpTransport> */
+    private array $smtpTransports = [];
 
     public function __construct(
         private readonly RabbitMq $rabbit,
@@ -103,24 +107,51 @@ final class Providers
         if (! array_key_exists($relay, $relays)) {
             throw new DeliveryFailure('smtp_relay_not_allowed');
         }
-        $addresses = $this->dns->addresses($host, $relays[$relay]);
-        $transport = new EsmtpTransport(reset($addresses), $port, $implicitTls);
-        $transport->setRequireTls(true);
-        // Each notification uses a fresh SMTP session and explicitly completes the handshake before send().
-        $transport->setPingThreshold(PHP_INT_MAX);
-        $stream = $transport->getStream();
-        if ($stream instanceof SocketStream) {
-            $stream->setTimeout(10);
-            $stream->setStreamOptions(['ssl' => [
-                'peer_name' => $host,
-                'verify_peer' => true,
-                'verify_peer_name' => true,
-                'SNI_enabled' => true,
-            ]]);
-        }
-        if (! empty($config['user'])) {
-            $transport->setUsername($config['user']);
-            $transport->setPassword($this->required($config, 'password'));
+        $transportKey = hash('sha256', implode("\0", [
+            $host,
+            (string) $port,
+            $implicitTls ? 'tls' : 'starttls',
+            (string) ($config['user'] ?? ''),
+            (string) ($config['password'] ?? ''),
+        ]));
+        $transport = $this->smtpTransports[$transportKey] ?? null;
+        if ($transport === null) {
+            $addresses = $this->dns->addresses($host, $relays[$relay]);
+            $transport = new EsmtpTransport(reset($addresses), $port, $implicitTls);
+            $transport->setRequireTls(true);
+            // One transport can send many notifications while it stays healthy.
+            $transport->setPingThreshold(PHP_INT_MAX);
+            $stream = $transport->getStream();
+            if ($stream instanceof SocketStream) {
+                $stream->setTimeout(10);
+                $stream->setStreamOptions(['ssl' => [
+                    'peer_name' => $host,
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                    'SNI_enabled' => true,
+                ]]);
+            }
+            if (! empty($config['user'])) {
+                $transport->setUsername($config['user']);
+                $transport->setPassword($this->required($config, 'password'));
+            }
+
+            // Only try another checked address before any message data has been sent.
+            foreach ($addresses as $index => $address) {
+                $stream = $transport->getStream();
+                if ($stream instanceof SocketStream) {
+                    $stream->setHost($address);
+                }
+                try {
+                    $transport->start();
+                    break;
+                } catch (TransportExceptionInterface $failure) {
+                    if ($index === array_key_last($addresses)) {
+                        throw $failure;
+                    }
+                }
+            }
+            $this->smtpTransports[$transportKey] = $transport;
         }
 
         $email = (new Email)
@@ -130,24 +161,33 @@ final class Providers
             ->text($sending->content ?? '')
             ->html($sending->content ?? '');
         $email->getHeaders()->addIdHeader('Message-ID', $id.'@homer.local');
-        // Only try another checked address before any message data has been sent.
-        foreach ($addresses as $index => $address) {
-            $stream = $transport->getStream();
-            if ($stream instanceof SocketStream) {
-                $stream->setHost($address);
-            }
+        try {
+            (new Mailer($transport))->send($email);
+        } catch (Throwable $error) {
+            unset($this->smtpTransports[$transportKey]);
             try {
-                $transport->start();
-                break;
-            } catch (TransportExceptionInterface $failure) {
-                if ($index === array_key_last($addresses)) {
-                    throw $failure;
-                }
+                $transport->stop();
+            } catch (Throwable) {
+                // The transport is already unusable; reconnect on the next send.
             }
+
+            throw $error;
         }
-        (new Mailer($transport))->send($email);
 
         return $id;
+    }
+
+    public function close(): void
+    {
+        foreach ($this->smtpTransports as $transport) {
+            try {
+                $transport->stop();
+            } catch (Throwable) {
+                // A closed or broken SMTP stream has nothing left to release.
+            }
+        }
+        $this->smtpTransports = [];
+        $this->rabbit->disconnectOutgoing();
     }
 
     private function telegram(array $config, object $sending): mixed

@@ -28,5 +28,11 @@ Each worker claims different rows with `SKIP LOCKED`; no external lock is
 required. Delivery results from one claimed batch are now settled together:
 one parent lock, one aggregate refresh, and one event-log insert per batch.
 
-Provider calls remain sequential inside a worker. Scale delivery workers to add
-provider concurrency, and keep per-provider limits/circuit breakers in place.
+The worker also reuses one outgoing AMQP connection and one SMTP transport per
+channel while a batch is running; both are closed when the batch is settled.
+This removes a TCP/TLS handshake from every notification without weakening the
+existing endpoint/DNS validation.
+
+HTTP provider calls remain sequential inside a worker. Scale delivery workers
+to add provider concurrency, and keep per-provider limits/circuit breakers in
+place.

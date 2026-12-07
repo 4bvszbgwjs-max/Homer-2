@@ -116,7 +116,11 @@ final class DeliverSendings
             }
         }
 
-        $this->finishMany($results);
+        try {
+            $this->finishMany($results);
+        } finally {
+            $this->providers->close();
+        }
 
         return $handled;
     }

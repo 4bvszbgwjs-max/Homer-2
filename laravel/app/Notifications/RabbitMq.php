@@ -23,6 +23,9 @@ final class RabbitMq
 
     private const ATTEMPTS_HEADER = 'signal-intake-attempts';
 
+    /** @var array<string, AbstractConnection> */
+    private array $outgoingConnections = [];
+
     public function __construct(private readonly ProviderAmqpEndpoint $endpoint) {}
 
     public function consume(MessageIntake $intake, string $url, string $exchange, bool $once): void
@@ -149,14 +152,25 @@ final class RabbitMq
 
     public function publish(string $url, string $exchange, string $routingKey, array $payload, string $id): void
     {
-        $connection = $this->connect($url, outgoing: true);
+        $connection = $this->outgoingConnections[$url] ??= $this->connect($url, outgoing: true);
         try {
             $this->publishConfirmed($connection, $exchange, $routingKey, new AMQPMessage(json_encode($payload, JSON_THROW_ON_ERROR), [
                 'content_type' => 'application/json',
                 'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
                 'message_id' => $id,
             ]));
-        } finally {
+        } catch (Throwable $error) {
+            $this->disconnectOutgoing();
+
+            throw $error;
+        }
+    }
+
+    public function disconnectOutgoing(): void
+    {
+        $connections = $this->outgoingConnections;
+        $this->outgoingConnections = [];
+        foreach ($connections as $connection) {
             $this->close($connection);
         }
     }
