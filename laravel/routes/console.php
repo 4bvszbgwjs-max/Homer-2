@@ -205,7 +205,7 @@ Artisan::command('signal:admin-create {login}', function (\App\Admin\AdminAccoun
     return 0;
 })->purpose('Create a personal administrator account');
 
-Artisan::command('signal:api-client-create {name} {--scope=read,write}', function (\App\Api\ApiClients $clients): int {
+Artisan::command('signal:api-client-create {name} {--scope=messages:read}', function (\App\Api\ApiClients $clients): int {
     $scopes = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('scope')))));
     try {
         $token = $clients->create((string) $this->argument('name'), $scopes);

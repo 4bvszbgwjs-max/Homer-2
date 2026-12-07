@@ -202,6 +202,9 @@ final class RabbitMq
         if (! in_array($scheme, ['amqp', 'amqps'], true) || $host === '' || $port < 1) {
             throw new InvalidArgumentException('Invalid AMQP connection URL.');
         }
+        if ($scheme === 'amqp' && ! $this->endpoint->isInternalHost($host)) {
+            throw new DeliveryFailure('amqp_tls_required');
+        }
         $addresses = $outgoing ? $this->endpoint->addresses($scheme, $host, $port) : [$parts['host']];
         $config = new AMQPConnectionConfig;
         $config->setPort($port);

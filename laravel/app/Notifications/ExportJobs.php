@@ -201,9 +201,10 @@ final class ExportJobs
             throw new \RuntimeException('unsupported_export_format');
         }
         $dir = (string) config('homer.export_dir', storage_path('app/exports'));
-        if (! is_dir($dir) && ! mkdir($dir, 0775, true) && ! is_dir($dir)) {
+        if (! is_dir($dir) && ! mkdir($dir, 0700, true) && ! is_dir($dir)) {
             throw new \RuntimeException('export_directory_unavailable');
         }
+        @chmod($dir, 0700);
         $path = $dir.'/'.$resource->value.'-'.$id.'-'.now()->format('YmdHis').'.'.$format;
         if ($format === 'csv') {
             $this->sheets->writeCsvTo($resource, $path);
@@ -220,7 +221,7 @@ final class ExportJobs
             }
         }
 
-        return $path;
+        return ExportCipher::seal($path);
     }
 
     private function writeJson(Resource $resource, string $path): void

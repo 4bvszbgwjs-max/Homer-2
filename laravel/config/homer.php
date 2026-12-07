@@ -12,10 +12,38 @@ $parseEndpoints = static function (string $value): array {
     return $endpoints;
 };
 
+$parseKeyed = static function (string $value): array {
+    $result = [];
+    foreach (explode(',', $value) as $entry) {
+        [$key, $secret] = array_pad(explode('=', trim($entry), 2), 2, null);
+        if ($key !== null && $secret !== null && preg_match('/\A[A-Za-z0-9_.-]{1,32}\z/D', $key) === 1 && $secret !== '') {
+            $result[$key] = $secret;
+        }
+    }
+
+    return $result;
+};
+
+$parseChannels = static function (string $value): array {
+    $result = [];
+    foreach (explode(',', $value) as $entry) {
+        [$key, $channels] = array_pad(explode('=', trim($entry), 2), 2, null);
+        if ($key === null || $channels === null || preg_match('/\A[A-Za-z0-9_.-]{1,32}\z/D', $key) !== 1) {
+            continue;
+        }
+        $result[$key] = array_values(array_filter(array_map('trim', explode('|', $channels)), 'strlen'));
+    }
+
+    return $result;
+};
+
 return [
     'api_token' => env('HOMER_API_TOKEN'),
+    'allow_legacy_api' => (bool) env('HOMER_ALLOW_LEGACY_API', false),
     'callback_api_token' => env('HOMER_CALLBACK_API_TOKEN'),
     'callback_secret' => env('HOMER_CALLBACK_SECRET'),
+    'callback_secrets' => $parseKeyed((string) env('HOMER_CALLBACK_SECRETS', '')),
+    'callback_key_channels' => $parseChannels((string) env('HOMER_CALLBACK_KEY_CHANNELS', '')),
     'allow_legacy_admin' => (bool) env('HOMER_ALLOW_LEGACY_ADMIN', false),
     'admin_session_idle' => max(60, (int) env('HOMER_ADMIN_SESSION_IDLE', 1800)),
     'admin_session_absolute' => max(300, (int) env('HOMER_ADMIN_SESSION_ABSOLUTE', 43200)),
@@ -27,6 +55,10 @@ return [
     'admin_password_hash' => env('HOMER_ADMIN_PASSWORD_HASH'),
     'rabbitmq_url' => env('RMQ_BROKER_URL'),
     'rabbitmq_exchange' => env('RMQ_CREATE_MESSAGE_EXCHANGE'),
+    'amqp_internal_hosts' => array_values(array_filter(array_map(
+        static fn (string $host): string => strtolower(rtrim(trim($host), '.')),
+        explode(',', (string) env('HOMER_AMQP_INTERNAL_HOSTS', 'localhost,127.0.0.1,::1')),
+    ))),
     'deliver_batch' => max(1, min(1000, (int) env('HOMER_DELIVER_BATCH', 100))),
     'consumer_prefetch' => max(1, min(500, (int) env('HOMER_CONSUMER_PREFETCH', 50))),
     'prepare_sendings_limit' => max(1, (int) env('HOMER_PREPARE_SENDINGS_LIMIT', 5000)),
@@ -37,6 +69,7 @@ return [
     'export_dir' => env('HOMER_EXPORT_DIR', storage_path('app/exports')),
     'export_max_attempts' => max(1, (int) env('HOMER_EXPORT_MAX_ATTEMPTS', 3)),
     'export_retention_days' => max(1, (int) env('HOMER_EXPORT_RETENTION_DAYS', 7)),
+    'export_max_bytes' => max(1, (int) env('HOMER_EXPORT_MAX_BYTES', 64 * 1024 * 1024)),
     'admin_export_rate_limit' => max(0, (int) env('HOMER_ADMIN_EXPORT_RATE_LIMIT', 10)),
     'readiness_check_broker' => (bool) env('HOMER_READINESS_CHECK_BROKER', true),
     'consumer_max_reconnects' => max(0, (int) env('HOMER_CONSUMER_MAX_RECONNECTS', 0)),

@@ -5,6 +5,7 @@ use App\Http\AdminAccess;
 use App\Http\AdminController;
 use App\Http\AdminWorkspaceController;
 use App\Notifications\AdminTransfer;
+use App\Notifications\SensitiveData;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
@@ -130,7 +131,8 @@ try {
         $form->setLaravelSession($admin->session());
         $guard->handle($form, fn (Request $request) => $controller->save($request, $transfer, 'recipient', (string) $recipient), 'write');
         $row = DB::table('recipients')->find($recipient);
-        if ($row->email !== $expected || $row->applicationFirebaseToken !== 'test-token') {
+        if (SensitiveData::decrypt($row->email) !== $expected
+            || SensitiveData::decrypt($row->applicationFirebaseToken) !== 'test-token') {
             throw new RuntimeException('Saving the recipient form did not handle the email or hidden token correctly.');
         }
     }

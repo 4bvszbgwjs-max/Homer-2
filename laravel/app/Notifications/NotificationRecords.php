@@ -35,6 +35,7 @@ final class NotificationRecords
                 if (array_key_exists('subject', $data) && $data['subject'] === null) {
                     $data['subject'] = '';
                 }
+                $data = SensitiveData::encryptMessageFields($data);
                 if ($data['isDeleted'] ?? false) {
                     $this->lockIdleSendingsForMessages(Resource::Sending->query()->where('message', $id));
                 }
@@ -65,6 +66,7 @@ final class NotificationRecords
             'status' => 'integer|between:0,8',
             'isDeleted' => 'boolean',
         ])->validate();
+        $data = SensitiveData::encryptSendingFields($data);
 
         $persist = function () use ($data, $id): array {
             $now = now();

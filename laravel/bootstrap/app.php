@@ -52,7 +52,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
             }
 
-            return response()->json(['errors' => $errors], 400);
+            return response()->json(['errors' => $errors], 400, [
+                'Cache-Control' => 'no-store, private',
+                'Pragma' => 'no-cache',
+            ]);
         });
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception, Request $request) {
             if (! $request->is('api/*')) {
@@ -65,6 +68,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 'code' => $status === 404 ? 'not_found' : 'error',
                 'source' => 'detail',
                 'message' => $status === 404 ? 'Not found.' : (\Symfony\Component\HttpFoundation\Response::$statusTexts[$status] ?? 'Error'),
-            ]]], $status, $exception->getHeaders());
+            ]]], $status, $exception->getHeaders() + [
+                'Cache-Control' => 'no-store, private',
+                'Pragma' => 'no-cache',
+            ]);
         });
     })->create();

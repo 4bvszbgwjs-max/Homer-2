@@ -119,12 +119,17 @@ final class AdminSpreadsheet
             $this->writeCsvRows($resource, $output);
         } finally {
             fclose($output);
+            @chmod($path, 0600);
         }
     }
 
     public function writeXlsx(Resource $resource): string
     {
         $path = tempnam(sys_get_temp_dir(), 'signal-xlsx-');
+        if ($path === false) {
+            throw new \RuntimeException('export_file_unwritable');
+        }
+        @chmod($path, 0600);
         $writer = new Writer;
         try {
             $writer->openToFile($path);

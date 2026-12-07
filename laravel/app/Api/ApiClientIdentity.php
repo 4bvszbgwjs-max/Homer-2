@@ -6,6 +6,16 @@ namespace App\Api;
 
 final class ApiClientIdentity
 {
+    public const SCOPES = [
+        'messages:read',
+        'messages:write',
+        'recipients:read',
+        'recipients:write',
+        'directory:read',
+        'directory:write',
+        'channels:admin',
+    ];
+
     /** @param list<string> $scopes */
     public function __construct(
         public readonly int $id,
@@ -16,7 +26,7 @@ final class ApiClientIdentity
 
     public function allows(string $scope): bool
     {
-        return in_array('*', $this->scopes, true) || in_array($scope, $this->scopes, true);
+        return in_array($scope, $this->scopes, true);
     }
 
     public function actor(): string

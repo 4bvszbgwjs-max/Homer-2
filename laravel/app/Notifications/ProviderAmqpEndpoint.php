@@ -31,4 +31,12 @@ final class ProviderAmqpEndpoint
 
         return $this->dns->addresses($host, trustedBroker: true);
     }
+
+    public function isInternalHost(string $host): bool
+    {
+        $host = strtolower(rtrim(trim($host), '.'));
+        $hosts = config('homer.amqp_internal_hosts', []);
+
+        return is_array($hosts) && in_array($host, $hosts, true);
+    }
 }

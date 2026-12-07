@@ -48,6 +48,7 @@ final class Directory
         $previousColumns = [];
         foreach ($input as $item) {
             $recipient = $this->validate($resource, $item, true);
+            $recipient = SensitiveData::encryptRecipientFields($recipient);
             $now = now();
             $row = [...$recipient, 'createdAt' => $now, 'updatedAt' => $now];
             ksort($row);
@@ -189,6 +190,9 @@ final class Directory
             if ($key === null || array_key_exists('config', $data)) {
                 $data['config'] = Crypt::encryptString(json_encode((object) ($data['config'] ?? []), JSON_THROW_ON_ERROR));
             }
+        }
+        if ($resource === Resource::Recipient) {
+            $data = SensitiveData::encryptRecipientFields($data);
         }
 
         $data['updatedAt'] = now();

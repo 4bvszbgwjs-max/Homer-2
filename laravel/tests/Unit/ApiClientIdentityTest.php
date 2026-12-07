@@ -11,16 +11,17 @@ final class ApiClientIdentityTest extends TestCase
 {
     public function testReadOnlyClientCannotWrite(): void
     {
-        $client = new ApiClientIdentity(1, 'reader', ['read']);
-        self::assertTrue($client->allows('read'));
-        self::assertFalse($client->allows('write'));
+        $client = new ApiClientIdentity(1, 'reader', ['messages:read']);
+        self::assertTrue($client->allows('messages:read'));
+        self::assertFalse($client->allows('messages:write'));
+        self::assertFalse($client->allows('channels:admin'));
     }
 
-    public function testWildcardAllowsEveryScope(): void
+    public function testLegacyWildcardIsNotAcceptedByADatabaseClient(): void
     {
-        $client = new ApiClientIdentity(1, 'legacy', ['*']);
-        self::assertTrue($client->allows('read'));
-        self::assertTrue($client->allows('write'));
+        $client = new ApiClientIdentity(1, 'reader', ['*']);
+        self::assertFalse($client->allows('messages:read'));
+        self::assertFalse($client->allows('messages:write'));
     }
 
     public function testActorNameIsBounded(): void

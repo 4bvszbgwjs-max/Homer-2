@@ -14,12 +14,22 @@ final class VerifyCallbackSignature
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $secret = config('homer.callback_secret');
-        if (! is_string($secret) || $secret === '') {
+        $keyIdHeader = $request->header('X-Callback-Key-Id', 'legacy');
+        $keyId = is_string($keyIdHeader) ? trim($keyIdHeader) : 'legacy';
+        if (preg_match('/\A[A-Za-z0-9_.-]{1,32}\z/D', $keyId) !== 1) {
+            return $this->reject();
+        }
+        $secrets = config('homer.callback_secrets', []);
+        $secret = is_array($secrets) && is_string($secrets[$keyId] ?? null) ? $secrets[$keyId] : null;
+        if ($secret === null && $keyId === 'legacy') {
+            $legacy = config('homer.callback_secret');
+            $secret = is_string($legacy) && $legacy !== '' ? $legacy : null;
+        }
+        if ($secret === null) {
             if (app()->environment() === 'production') {
                 return $this->reject();
             }
-            logger()->warning('Callback HMAC is disabled because HOMER_CALLBACK_SECRET is empty.');
+            logger()->warning('Callback HMAC is disabled because no callback secret is configured.');
 
             return $next($request);
         }
@@ -33,10 +43,16 @@ final class VerifyCallbackSignature
             return $this->reject();
         }
 
-        $replayKey = 'homer:callback:replay:'.hash('sha256', $signature.':'.$body);
+        $replayKey = 'homer:callback:replay:'.hash('sha256', $keyId.':'.$signature.':'.$body);
         if (! Cache::add($replayKey, true, 600)) {
             return $this->reject();
         }
+        $channels = config('homer.callback_key_channels', []);
+        $request->attributes->set('callback_key_id', $keyId);
+        $request->attributes->set(
+            'callback_channels',
+            is_array($channels) && is_array($channels[$keyId] ?? null) ? $channels[$keyId] : null,
+        );
 
         return $next($request);
     }

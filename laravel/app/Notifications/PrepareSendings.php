@@ -37,8 +37,11 @@ final class PrepareSendings
                 return $processed;
             }
 
+            $recipientLookups = $active->pluck('recipientId')->unique()->values()
+                ->flatMap(fn ($value): array => [(string) $value, (string) SensitiveData::decrypt((string) $value)])
+                ->unique()->values();
             $recipients = Resource::Recipient->query()
-                ->whereIn('phone', $active->pluck('recipientId')->unique()->values())
+                ->whereIn('phone', $recipientLookups)
                 ->where('isDeleted', false)->get()->keyBy('phone');
             $explicitIds = $active->pluck('scenario_id')->filter()->unique()->values();
             $types = $active->pluck('type')->filter(fn ($type) => $type !== null)->unique()->values();
@@ -72,12 +75,17 @@ final class PrepareSendings
             }
             $requestedChannels = [];
             $metadataByMessage = [];
+            $plainMessageFields = [];
             $invalidMessages = [];
             $events = [];
             foreach ($active as $message) {
                 try {
                     $channels = MessagePayload::channels((string) $message->channels);
-                    $metadataByMessage[$message->id] = MessagePayload::metadata((string) $message->metadata);
+                    $plainMessage = SensitiveData::decryptMessage(clone $message);
+                    $plainMessageFields[$message->id] = get_object_vars($plainMessage);
+                    $metadataByMessage[$message->id] = MessagePayload::metadata(
+                        (string) ($plainMessageFields[$message->id]['metadata'] ?? ''),
+                    );
                 } catch (InvalidMessagePayload $error) {
                     $invalidMessages[$message->id] = true;
                     $processed++;
@@ -116,10 +124,12 @@ final class PrepareSendings
                 if (isset($invalidMessages[$message->id])) {
                     continue;
                 }
-                $recipient = $recipients->get($message->recipientId);
+                $recipientRow = $recipients->get($message->recipientId);
+                $recipient = $recipientRow === null ? null : SensitiveData::decryptRecipient(clone $recipientRow);
+                $recipientFields = $recipient === null ? [] : get_object_vars($recipient);
                 if ((bool) config('homer.enforce_consent', true)
                     && (int) $message->type === 2
-                    && ! $recipient?->isSubscribe) {
+                    && ! ($recipientFields['isSubscribe'] ?? false)) {
                     Resource::Message->query()->where('id', $message->id)
                         ->update([
                             'status' => Status::Unsent->value,
@@ -138,6 +148,7 @@ final class PrepareSendings
                     continue;
                 }
                 $explicitScenario = $message->scenario_id;
+                $plainFields = $plainMessageFields[$message->id] ?? [];
                 /** @var object|null $scenario */
                 $scenario = $explicitScenario === null ? $defaults->get($message->type) : $byUuid->get($explicitScenario);
                 [$first, $every] = $scenarioRules[$scenario?->uuid] ?? [[], []];
@@ -163,8 +174,8 @@ final class PrepareSendings
                         'message' => $message->id,
                         'channel' => $code,
                         'destination' => $destination,
-                        'content' => $message->{$rule['contentField'] ?? 'content'},
-                        'subject' => $message->subject,
+                        'content' => $plainFields[$rule['contentField'] ?? 'content'] ?? '',
+                        'subject' => $plainFields['subject'] ?? '',
                         'expire' => $message->expire,
                         'mustBeSend' => $message->mustBeSend,
                         'status' => Status::New->value,

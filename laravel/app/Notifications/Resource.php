@@ -55,6 +55,20 @@ enum Resource: string
     public function serialize(object $row): array
     {
         $data = (array) $row;
+        foreach ($this->sensitiveFields() as $field) {
+            if (! array_key_exists($field, $data) || ! is_string($data[$field])) {
+                continue;
+            }
+            try {
+                $data[$field] = SensitiveData::decrypt($data[$field]);
+            } catch (\Throwable $error) {
+                logger()->warning('Stored sensitive field could not be decrypted.', [
+                    'field' => $field,
+                    'error_class' => $error::class,
+                ]);
+                $data[$field] = null;
+            }
+        }
         // Preserve the legacy response types without returning stored credentials.
         if ($this === self::Channel) {
             $data['config'] = (object) [];
@@ -78,6 +92,17 @@ enum Resource: string
         }
 
         return $data;
+    }
+
+    /** @return list<string> */
+    private function sensitiveFields(): array
+    {
+        return match ($this) {
+            self::Message => ['subject', 'recipientId', 'content', 'shortContent', 'htmlContent', 'metadata', 'tags'],
+            self::Sending => ['subject', 'content', 'destination'],
+            self::Recipient => ['phone', 'name', 'email', 'applicationFirebaseToken', 'telegramChatId'],
+            default => [],
+        };
     }
 
     private function decodeJson(mixed $value, string $field): mixed

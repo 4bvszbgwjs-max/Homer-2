@@ -10,9 +10,11 @@ use App\Admin\SecurityPolicy;
 use App\Notifications\AdminSpreadsheet;
 use App\Notifications\AdminTransfer;
 use App\Notifications\Directory;
+use App\Notifications\ExportCipher;
 use App\Notifications\ExportJobs;
 use App\Notifications\Resource;
 use App\Notifications\ScenarioRouting;
+use App\Notifications\SensitiveData;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,11 @@ final class AdminController
 {
     private const SEARCH = ['recipient' => ['name', 'phone', 'email'], 'channel' => ['code', 'name'], 'scenario' => ['title', 'description'],
         'message' => ['subject', 'eventId', 'recipientId'], 'sending' => ['subject', 'destination', 'uuid'], 'eventlog' => ['event', 'initiator']];
+    private const SEARCH_SENSITIVE = [
+        'recipient' => ['name', 'phone', 'email'],
+        'message' => ['subject', 'recipientId'],
+        'sending' => ['subject', 'destination'],
+    ];
 
     public function login(Request $request, AdminAccounts $accounts): View|RedirectResponse
     {
@@ -70,9 +77,14 @@ final class AdminController
         $search = $request->query('search');
         if (is_string($search) && $search !== '') {
             $term = '%'.addcslashes(mb_substr($search, 0, 200), '\\%_').'%';
-            $query->where(function ($filter) use ($resource, $term): void {
+            $exact = trim(mb_substr($search, 0, 200));
+            $query->where(function ($filter) use ($resource, $term, $exact): void {
                 foreach (self::SEARCH[$resource] as $field) {
-                    $filter->orWhereLike($field, $term);
+                    if (in_array($field, self::SEARCH_SENSITIVE[$resource] ?? [], true)) {
+                        $filter->orWhere($field, SensitiveData::encryptDeterministic($exact));
+                    } else {
+                        $filter->orWhereLike($field, $term);
+                    }
                 }
             });
         }
@@ -111,10 +123,13 @@ final class AdminController
             $data = $request->validate(['preview_phone' => 'required|string|max:200', 'preview_metadata' => 'nullable|string|max:8000']);
             $draft = $directory->scenarioDraft($this->formData($request, $type));
             $metadata = isset($data['preview_metadata']) ? JsonPayload::object($data['preview_metadata']) : [];
-            $recipient = Resource::Recipient->query()->where('phone', $data['preview_phone'])->where('isDeleted', false)->first();
-            if ($recipient === null) {
+            $recipientRow = Resource::Recipient->query()
+                ->where('phone', SensitiveData::encryptDeterministic($data['preview_phone']))
+                ->where('isDeleted', false)->first();
+            if ($recipientRow === null) {
                 throw ValidationException::withMessages(['preview_phone' => 'Активный получатель с таким телефоном не найден.']);
             }
+            $recipient = SensitiveData::decryptRecipient(clone $recipientRow);
         } catch (JsonException | ValidationException $error) {
             return $response->withErrors($error instanceof ValidationException ? $error->errors() : ['rules' => 'Проверьте данные сценария.']);
         }
@@ -241,7 +256,24 @@ final class AdminController
             abort(404);
         }
         $name = basename($real);
-        $mime = match (pathinfo($name, PATHINFO_EXTENSION)) {
+        $displayName = ExportCipher::isSealed($name) ? substr($name, 0, -4) : $name;
+        $downloadPath = $real;
+        $deleteAfterSend = false;
+        if (ExportCipher::isSealed($name)) {
+            try {
+                $plaintext = ExportCipher::open($real);
+                $downloadPath = tempnam(sys_get_temp_dir(), 'signal-export-');
+                if ($downloadPath === false || file_put_contents($downloadPath, $plaintext) === false) {
+                    throw new \RuntimeException('export_download_unavailable');
+                }
+                chmod($downloadPath, 0600);
+                $deleteAfterSend = true;
+            } catch (\Throwable $error) {
+                logger()->error('Export decryption failed.', ['export_id' => $id, 'error_class' => $error::class]);
+                abort(500);
+            }
+        }
+        $mime = match (pathinfo($displayName, PATHINFO_EXTENSION)) {
             'csv' => 'text/csv; charset=utf-8',
             'xlsx' => AdminSpreadsheet::XLSX_TYPE,
             default => 'application/json',
@@ -254,10 +286,12 @@ final class AdminController
             actorId: $actor->id ?? null,
         );
 
-        return response()->download($real, $name, [
+        $response = response()->download($downloadPath, $displayName, [
             'Content-Type' => $mime,
             'Cache-Control' => 'no-store',
         ]);
+
+        return $deleteAfterSend ? $response->deleteFileAfterSend() : $response;
     }
 
     public function exportJobs(Request $request, ExportJobs $exports): View

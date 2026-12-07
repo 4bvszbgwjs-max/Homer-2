@@ -27,6 +27,11 @@ final class Providers
 
     public function send(string $sender, array $config, object $sending, ?object $message): string
     {
+        $sending = SensitiveData::decryptSending(clone $sending);
+        $message = $message === null ? null : SensitiveData::decryptMessage(clone $message);
+        $sendingFields = get_object_vars($sending);
+        $sendingFields['subject'] = ProviderDestination::subject((string) ($sendingFields['subject'] ?? ''));
+        $sending = (object) $sendingFields;
         $config['idempotencyKey'] = $sending->idempotencyKey ?? null;
         $fallback = (string) Str::uuid();
         $id = match ($sender) {
@@ -111,8 +116,12 @@ final class Providers
             $transport->setPassword($this->required($config, 'password'));
         }
 
-        $email = (new Email)->from($this->required($config, 'email'))->to($sending->destination)
-            ->subject($sending->subject)->text($sending->content ?? '')->html($sending->content ?? '');
+        $email = (new Email)
+            ->from(ProviderDestination::email($this->required($config, 'email')))
+            ->to(ProviderDestination::email((string) $sending->destination))
+            ->subject(ProviderDestination::subject((string) $sending->subject))
+            ->text($sending->content ?? '')
+            ->html($sending->content ?? '');
         $email->getHeaders()->addIdHeader('Message-ID', $id.'@homer.local');
         // Only try another checked address before any message data has been sent.
         foreach ($addresses as $index => $address) {
@@ -142,7 +151,7 @@ final class Providers
         }
         $base = rtrim($config['apiBaseUrl'] ?? 'https://api.telegram.org', '/');
         $response = $this->http(['method' => 'post'], $base.'/bot'.$token.'/sendMessage', [
-            'chat_id' => $sending->destination,
+            'chat_id' => ProviderDestination::telegram((string) $sending->destination),
             'text' => $sending->content,
         ], 'post')->json();
         if (($response['ok'] ?? false) !== true) {
@@ -157,7 +166,7 @@ final class Providers
         $response = $this->http($config, $this->required($config, 'url'), [[
             'channelType' => 'SMS',
             'senderName' => $config['senderName'] ?? 'autorus.ru',
-            'destination' => $sending->destination,
+            'destination' => ProviderDestination::phone((string) $sending->destination),
             'content' => $sending->content,
         ]], 'post')->json();
         if (! is_array($response)) {
@@ -182,7 +191,10 @@ final class Providers
         if (! is_string($apiKey) || $apiKey === '') {
             throw new DeliveryFailure('missing_provider_configuration');
         }
-        $this->http($config, (string) $url, $metadata, 'get', ['apikey' => $apiKey, 'email' => $sending->destination]);
+        $this->http($config, (string) $url, $metadata, 'get', [
+            'apikey' => $apiKey,
+            'email' => ProviderDestination::email((string) $sending->destination),
+        ]);
 
         return $fallback;
     }
@@ -203,7 +215,7 @@ final class Providers
             $url = "https://fcm.googleapis.com/v1/projects/$project/messages:send";
             $payload = [
                 'message' => [
-                    'token' => $sending->destination,
+                    'token' => ProviderDestination::token((string) $sending->destination),
                     'notification' => ['title' => $sending->subject, 'body' => $sending->content ?? ''],
                     'data' => ['score' => $score],
                     'android' => ['ttl' => '3600s', 'priority' => 'HIGH', 'notification' => ['click_action' => $clickAction]],
@@ -227,7 +239,7 @@ final class Providers
 
         // Legacy-format payload is for an explicitly configured compatible gateway.
         $response = $this->http($config, $this->required($config, 'url'), [
-            'to' => $sending->destination,
+            'to' => ProviderDestination::token((string) $sending->destination),
             'priority' => 10,
             'time_to_live' => 3600,
             'data' => ['score' => $score, 'title' => $sending->subject, 'body' => $sending->content],

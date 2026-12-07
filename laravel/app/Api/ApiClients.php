@@ -31,9 +31,10 @@ final class ApiClients
         }
 
         $legacyToken = config('homer.api_token');
-        if (is_string($legacyToken) && $legacyToken !== ''
+        if ((bool) config('homer.allow_legacy_api', false)
+            && is_string($legacyToken) && $legacyToken !== ''
             && hash_equals($legacyToken, $token)) {
-            return new ApiClientIdentity(0, 'legacy', ['*'], true);
+            return new ApiClientIdentity(0, 'legacy', ApiClientIdentity::SCOPES, true);
         }
 
         try {
@@ -77,9 +78,11 @@ final class ApiClients
         if ($name === '' || mb_strlen($name) > 64) {
             throw ValidationException::withMessages(['name' => 'Client name must be between 1 and 64 characters.']);
         }
-        $allowed = ['read', 'write', '*'];
+        $allowed = ApiClientIdentity::SCOPES;
         if ($scopes === [] || array_diff($scopes, $allowed) !== []) {
-            throw ValidationException::withMessages(['scopes' => 'Allowed scopes: read, write or *.']);
+            throw ValidationException::withMessages([
+                'scopes' => 'Allowed scopes: '.implode(', ', $allowed).'.',
+            ]);
         }
 
         $token = Str::random(64);

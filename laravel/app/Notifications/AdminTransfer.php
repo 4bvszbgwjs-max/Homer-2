@@ -49,7 +49,11 @@ final class AdminTransfer
                 if ($field === 'id' && $identity !== null && filter_var($identity, FILTER_VALIDATE_INT) === false) {
                     throw ValidationException::withMessages(['records' => 'Строка '.($index + 1).': идентификатор должен быть целым числом.']);
                 }
-                $current = $identity === null || $identity === '' ? null : $resource->query()->where($field, $identity)->value($resource->key());
+                $lookup = $identity;
+                if ($resource === Resource::Recipient && $identity !== null && $identity !== '') {
+                    $lookup = SensitiveData::encryptDeterministic((string) $identity);
+                }
+                $current = $identity === null || $identity === '' ? null : $resource->query()->where($field, $lookup)->value($resource->key());
                 try {
                     $this->save(
                         $resource,

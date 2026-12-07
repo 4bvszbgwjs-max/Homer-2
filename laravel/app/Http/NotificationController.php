@@ -8,6 +8,7 @@ use App\Notifications\DeliverSendings;
 use App\Notifications\MessageIntake;
 use App\Notifications\NotificationRecords;
 use App\Notifications\Resource;
+use App\Notifications\SensitiveData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,9 @@ final class NotificationController
         foreach ($resource->filters() as $field) {
             if (isset($filters[$field])) {
                 $value = in_array($field, ['isDeleted', 'byDefault'], true) ? filter_var($filters[$field], FILTER_VALIDATE_BOOLEAN) : $filters[$field];
+                if (in_array($field, ['subject', 'recipientId', 'phone', 'email', 'name', 'destination'], true)) {
+                    $value = SensitiveData::encryptDeterministic((string) $value);
+                }
                 $query->where($field, $value);
             }
         }
@@ -132,6 +136,14 @@ final class NotificationController
             'items.*.channel' => 'nullable|string|max:50',
             'items.*.status' => 'required|integer|between:3,8',
         ])->validate();
+        $callbackChannels = $request->attributes->get('callback_channels');
+        if (is_array($callbackChannels)) {
+            foreach ($validated['items'] as $item) {
+                if (! is_string($item['channel']) || ! in_array($item['channel'], $callbackChannels, true)) {
+                    abort(403);
+                }
+            }
+        }
 
         $result = DB::transaction(function () use ($validated, $records): array {
             if ($validated['items'] === []) {

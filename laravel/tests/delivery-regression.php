@@ -9,6 +9,7 @@ use App\Notifications\ProviderDns;
 use App\Notifications\ProviderHttpEndpoint;
 use App\Notifications\Providers;
 use App\Notifications\Resource;
+use App\Notifications\SensitiveData;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request as ProviderRequest;
@@ -34,7 +35,14 @@ if (! $app->environment('testing')) {
 
 $token = Str::random(32);
 $callbackToken = Str::random(32);
-config(['homer.api_token' => $token, 'homer.callback_api_token' => $callbackToken, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+config([
+    'homer.api_token' => $token,
+    'homer.allow_legacy_api' => true,
+    'homer.callback_api_token' => $callbackToken,
+    'app.key' => 'base64:'.base64_encode(random_bytes(32)),
+]);
+$plain = static fn (mixed $value): ?string => is_string($value) ? SensitiveData::decrypt($value) : null;
+$cipher = static fn (string $value): string => (string) SensitiveData::encryptDeterministic($value);
 
 $request = function (string $method, string $path, array $payload, int $expected, ?string $credential = null) use ($kernel, $token, $callbackToken): array {
     $request = Request::create('/api/v1/'.$path, $method, server: [
@@ -149,8 +157,9 @@ $cases = [
         $request('PATCH', 'recipient/'.$recipient['id'], ['telegramChatId' => '-100123456789'], 200);
         $second = $request('POST', 'message', ['recipientId' => 'test-telegram-phone', 'channels' => [$telegram]], 200)['data'][0];
         $app->make(PrepareSendings::class)->batch(100);
+        $destination = DB::table('sendings')->where('message', $second['id'])->value('destination');
         if (DB::table('sendings')->where('message', $first['id'])->exists()
-            || DB::table('sendings')->where('message', $second['id'])->value('destination') !== '-100123456789') {
+            || $plain($destination) !== '-100123456789') {
             throw new RuntimeException('Telegram routing used the phone or ignored the chat ID.');
         }
         DB::table('eventlog')->insert(['timestamp' => now(), 'initiator' => 'fixture', 'event' => 'synthetic', 'level' => 40]);
@@ -187,7 +196,7 @@ $cases = [
             'phone' => $phone, 'applicationFirebaseToken' => 'synthetic-push-token',
         ], 201)['data'];
         $recipientPath = 'recipient/'.$recipient['id'];
-        $storedToken = fn () => DB::table('recipients')->where('id', $recipient['id'])->value('applicationFirebaseToken');
+        $storedToken = fn () => $plain(DB::table('recipients')->where('id', $recipient['id'])->value('applicationFirebaseToken'));
         if (($recipient['applicationFirebaseToken'] ?? null) !== '') {
             throw new RuntimeException('The response did not mask the Firebase token.');
         }
@@ -221,7 +230,7 @@ $cases = [
             || ! ($first['id'] < $second['id'] && $second['id'] < $third['id'])
             || $first['isSubscribe'] !== false || $updated['id'] !== $existing['id']
             || $updated['name'] !== 'Retain' || $updated['email'] !== null || $updated['isConfirmed'] !== true
-            || $updated['applicationFirebaseToken'] !== '' || $stored->applicationFirebaseToken !== 'synthetic-push-token'
+            || $updated['applicationFirebaseToken'] !== '' || $plain($stored->applicationFirebaseToken) !== 'synthetic-push-token'
             || ! Carbon::parse($stored->createdAt)->equalTo($createdAt->copy()->startOfSecond())) {
             throw new RuntimeException('Bulk upsert altered a default, an omitted field, or the request order.');
         }
@@ -232,7 +241,7 @@ $cases = [
         $request('PATCH', 'recipient/bulk/upsert', [
             ['phone' => 'batch-rollback'], ['phone' => 'batch-invalid', 'name' => []],
         ], 400);
-        if (DB::table('recipients')->where('phone', 'batch-rollback')->exists()) {
+        if (DB::table('recipients')->where('phone', $cipher('batch-rollback'))->exists()) {
             throw new RuntimeException('Invalid recipient batch wrote a partial result.');
         }
     },
@@ -626,7 +635,7 @@ $cases = [
         ] as [$message, $expectedChannel, $expectedDestination]) {
             $sendings = DB::table('sendings')->where('message', $message['id'])->get();
             if ($sendings->count() !== 1 || $sendings[0]->channel !== $expectedChannel
-                || $sendings[0]->destination !== $expectedDestination
+                || $plain($sendings[0]->destination) !== $expectedDestination
                 || DB::table('messages')->where('id', $message['id'])->value('status') !== 1) {
                 throw new RuntimeException('The first available channel did not use a valid destination.');
             }
@@ -642,7 +651,7 @@ $cases = [
             SELECT gen_random_uuid(), 'batch-regression-' || n, now() + interval '1 day', now(), ?, NULL,
                    CAST(? AS jsonb), '[]', '{}', now(), now()
             FROM generate_series(1, 501) AS n
-            SQL, [$phone, json_encode([$channel], JSON_THROW_ON_ERROR)]);
+            SQL, [$cipher($phone), json_encode([$channel], JSON_THROW_ON_ERROR)]);
         DB::flushQueryLog();
         DB::enableQueryLog();
         try {
@@ -655,11 +664,11 @@ $cases = [
             DB::flushQueryLog();
         }
         if ($processed !== 501 || $updates !== 2
-            || DB::table('messages')->where('recipientId', $phone)->where('status', 1)->whereNull('type')->count() !== 501
-            || DB::table('sendings')->where('channel', $channel)->where('destination', $phone)->count() !== 501) {
+            || DB::table('messages')->where('recipientId', $cipher($phone))->where('status', 1)->whereNull('type')->count() !== 501
+            || DB::table('sendings')->where('channel', $channel)->where('destination', $cipher($phone))->count() !== 501) {
             throw new RuntimeException('Batch preparation did not route 501 messages in two updates.');
         }
-        $keys = DB::table('sendings')->where('channel', $channel)->where('destination', $phone)->pluck('idempotencyKey');
+        $keys = DB::table('sendings')->where('channel', $channel)->where('destination', $cipher($phone))->pluck('idempotencyKey');
         if ($keys->count() !== 501
             || $keys->contains(fn ($key) => ! is_string($key) || $key === '')
             || $keys->unique()->count() !== 501) {
@@ -676,12 +685,12 @@ $cases = [
             SELECT gen_random_uuid(), 'ceiling-regression-' || n, now() + interval '1 day', now(), ?, NULL,
                    CAST(? AS jsonb), '[]', '{}', now(), now()
             FROM generate_series(1, 3) AS n
-            SQL, [$phone, json_encode([$channel], JSON_THROW_ON_ERROR)]);
+            SQL, [$cipher($phone), json_encode([$channel], JSON_THROW_ON_ERROR)]);
 
         $processed = $app->make(PrepareSendings::class)->batch(10, 1);
-        $prepared = DB::table('messages')->where('recipientId', $phone)->where('status', '<>', 0)->count();
-        $pending = DB::table('messages')->where('recipientId', $phone)->where('status', 0)->count();
-        $sendings = DB::table('sendings')->where('channel', $channel)->where('destination', $phone)->count();
+        $prepared = DB::table('messages')->where('recipientId', $cipher($phone))->where('status', '<>', 0)->count();
+        $pending = DB::table('messages')->where('recipientId', $cipher($phone))->where('status', 0)->count();
+        $sendings = DB::table('sendings')->where('channel', $channel)->where('destination', $cipher($phone))->count();
 
         if ($processed !== 1 || $prepared !== 1 || $pending !== 2 || $sendings !== 1) {
             throw new RuntimeException('Preparation exceeded its sendings ceiling or reported the wrong count.');

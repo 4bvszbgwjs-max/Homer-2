@@ -39,7 +39,8 @@ case "$source" in
     fi
     cleanup="$(mktemp)"
     trap 'rm -f "$cleanup"' EXIT
-    openssl enc -d -aes-256-cbc -pbkdf2 -in "$source" -out "$cleanup" -pass env:BACKUP_ENCRYPTION_KEY
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$source" -out "$cleanup" \
+      -pass env:BACKUP_ENCRYPTION_KEY
     source="$cleanup"
     ;;
 esac

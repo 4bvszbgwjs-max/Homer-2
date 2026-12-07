@@ -22,13 +22,16 @@ final class ApiAccess
             if ($client === null) {
                 return $this->unauthorized();
             }
-            $scope = in_array($request->method(), ['GET', 'HEAD'], true) ? 'read' : 'write';
+            $scope = $this->scopeFor($request);
             if (! $client->allows($scope)) {
                 return response()->json(['errors' => [[
                     'code' => 'forbidden',
                     'source' => 'detail',
                     'message' => 'This API client does not have the '.$scope.' scope.',
-                ]]], 403);
+                ]]], 403, [
+                    'Cache-Control' => 'no-store, private',
+                    'Pragma' => 'no-cache',
+                ]);
             }
             $request->attributes->set('api_client', $client);
         }
@@ -37,7 +40,28 @@ final class ApiAccess
             abort_if(strlen($request->getContent()) > JsonPayload::MAX_BYTES, 413);
         }
 
-        return $next($request);
+        $response = $next($request);
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Pragma', 'no-cache');
+
+        return $response;
+    }
+
+    private function scopeFor(Request $request): string
+    {
+        $resource = $request->route('resource') ?? $request->route('record');
+        if (! is_string($resource) || $resource === '') {
+            $segments = explode('/', trim($request->path(), '/'));
+            $resource = $segments[2] ?? '';
+        }
+        $write = ! in_array($request->method(), ['GET', 'HEAD'], true);
+
+        return match ($resource) {
+            'recipient' => $write ? 'recipients:write' : 'recipients:read',
+            'channel' => $write ? 'channels:admin' : 'directory:read',
+            'scenario' => $write ? 'directory:write' : 'directory:read',
+            default => $write ? 'messages:write' : 'messages:read',
+        };
     }
 
     private function unauthorized(): Response
@@ -46,7 +70,11 @@ final class ApiAccess
             'code' => 'not_authenticated',
             'source' => 'detail',
             'message' => 'Authentication credentials were not provided or are invalid.',
-        ]]], 401, ['WWW-Authenticate' => 'Bearer']);
+        ]]], 401, [
+            'WWW-Authenticate' => 'Bearer',
+            'Cache-Control' => 'no-store, private',
+            'Pragma' => 'no-cache',
+        ]);
     }
 
     public static function isAuthorized(Request $request): bool

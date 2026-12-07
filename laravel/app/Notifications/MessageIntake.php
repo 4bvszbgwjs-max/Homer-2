@@ -13,6 +13,9 @@ use Illuminate\Validation\ValidationException;
 
 final class MessageIntake
 {
+    private const METADATA_MAX_BYTES = 65_536;
+    private const METADATA_MAX_DEPTH = 10;
+
     public function create(array $messages, bool $allowStatus = false): array
     {
         foreach ($messages as $index => $message) {
@@ -50,6 +53,7 @@ final class MessageIntake
                         'createdAt' => $now,
                         'updatedAt' => $now,
                     ];
+                    $row = SensitiveData::encryptMessageFields($row);
 
                     ksort($row);
                     if ($batch !== [] && (array_keys($row) !== $columns || count($batch) === 250)) {
@@ -90,7 +94,7 @@ final class MessageIntake
             'channels' => 'array|list|max:50',
             'channels.*' => 'string|max:50',
             'tags' => 'array|list|max:50',
-            'tags.*' => 'string',
+            'tags.*' => 'string|max:100',
             'metadata' => 'sometimes|present',
             'isDeleted' => 'boolean',
         ];
@@ -102,6 +106,34 @@ final class MessageIntake
             && ! is_array($message['metadata']) && ! $message['metadata'] instanceof \stdClass) {
             throw ValidationException::withMessages([$field => 'Metadata must be a JSON object or array.']);
         }
+        if (! array_key_exists('metadata', $message)) {
+            return;
+        }
+
+        try {
+            $encoded = json_encode($message['metadata'], JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw ValidationException::withMessages([$field => 'Metadata must be valid JSON.']);
+        }
+        if (strlen($encoded) > self::METADATA_MAX_BYTES) {
+            throw ValidationException::withMessages([$field => 'Metadata may not exceed 64 KiB.']);
+        }
+        if (self::depth($message['metadata']) > self::METADATA_MAX_DEPTH) {
+            throw ValidationException::withMessages([$field => 'Metadata nesting may not exceed 10 levels.']);
+        }
+    }
+
+    private static function depth(mixed $value, int $level = 0): int
+    {
+        if (! is_array($value) && ! $value instanceof \stdClass) {
+            return $level;
+        }
+        $max = $level;
+        foreach ((array) $value as $item) {
+            $max = max($max, self::depth($item, $level + 1));
+        }
+
+        return $max;
     }
 
     private function insertBatch(array $rows, array $columns): array

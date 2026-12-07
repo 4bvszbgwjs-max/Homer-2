@@ -72,13 +72,13 @@ try {
 try {
     requireSchema($pdo);
     $pdo->beginTransaction();
-    cleanup($pdo);
+    cleanup($pdo, $key);
 
     $channels = seedChannels($pdo, $key);
-    $recipients = seedRecipients($pdo, 40);
+    $recipients = seedRecipients($pdo, 40, $key);
     $scenarios = seedScenarios($pdo, $channels);
-    $messages = seedMessages($pdo, $recipients, $scenarios, 80);
-    $sendings = seedSendings($pdo, $messages, $recipients);
+    $messages = seedMessages($pdo, $recipients, $scenarios, 80, $key);
+    $sendings = seedSendings($pdo, $messages, $recipients, $key);
     seedEventLog($pdo, $messages, $sendings);
     seedAdmin($pdo, $adminPassword);
 
@@ -204,6 +204,33 @@ function encryptLaravel(string $plaintext, string $key): string
     ], JSON_THROW_ON_ERROR));
 }
 
+function encryptSensitive(string $plaintext, string $key): string
+{
+    return 'enc:v1:'.encryptLaravel($plaintext, $key);
+}
+
+function encryptDeterministic(string $plaintext, string $key): string
+{
+    $derived = hash_hmac('sha256', 'homer:sensitive-data:v1', $key, true);
+    $iv = substr(hash_hmac('sha256', 'iv|'.$plaintext, $derived, true), 0, 12);
+    $tag = '';
+    $ciphertext = openssl_encrypt(
+        $plaintext,
+        'aes-256-gcm',
+        $derived,
+        OPENSSL_RAW_DATA,
+        $iv,
+        $tag,
+        '',
+        16,
+    );
+    if ($ciphertext === false) {
+        throw new RuntimeException('Unable to encrypt synthetic sensitive data.');
+    }
+
+    return 'encd:v1:'.base64_encode($iv.$tag.$ciphertext);
+}
+
 function requireSchema(PDO $pdo): void
 {
     $required = ['channels', 'recipients', 'scenarios', 'messages', 'sendings', 'eventlog', 'admin_accounts', 'admin_audit'];
@@ -216,7 +243,7 @@ function requireSchema(PDO $pdo): void
     }
 }
 
-function cleanup(PDO $pdo): void
+function cleanup(PDO $pdo, string $key): void
 {
     $pdo->exec("DELETE FROM sendings WHERE message IN (SELECT id FROM messages WHERE \"eventId\" LIKE 'synthetic.%')");
     $pdo->exec("DELETE FROM messages WHERE \"eventId\" LIKE 'synthetic.%'");
@@ -224,7 +251,11 @@ function cleanup(PDO $pdo): void
     $pdo->exec("DELETE FROM admin_audit WHERE actor = 'synthetic-seed'");
     $pdo->exec("DELETE FROM admin_accounts WHERE login = 'synthetic-admin'");
     $pdo->exec("DELETE FROM scenarios WHERE uuid IN ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333')");
-    $pdo->exec("DELETE FROM recipients WHERE phone LIKE 'synthetic-%'");
+    $deleteRecipient = $pdo->prepare('DELETE FROM recipients WHERE phone = ? OR phone = ?');
+    for ($i = 1; $i <= 40; $i++) {
+        $phone = sprintf('synthetic-7000000%04d', $i);
+        $deleteRecipient->execute([$phone, encryptDeterministic($phone, $key)]);
+    }
     $pdo->exec("DELETE FROM channels WHERE code LIKE 'synthetic-%'");
 }
 
@@ -255,29 +286,33 @@ function seedChannels(PDO $pdo, string $key): array
     return $codes;
 }
 
-function seedRecipients(PDO $pdo, int $count): array
+function seedRecipients(PDO $pdo, int $count, string $key): array
 {
     $recipients = [];
     for ($i = 1; $i <= $count; $i++) {
+        $phone = sprintf('synthetic-7000000%04d', $i);
+        $email = sprintf('synthetic%02d@example.invalid', $i);
+        $token = sprintf('synthetic-firebase-token-%02d', $i);
+        $chatId = sprintf('-1000000000%02d', $i);
         $id = insert($pdo, 'recipients', [
-            'phone' => sprintf('synthetic-7000000%04d', $i),
-            'name' => sprintf('Synthetic Recipient %02d', $i),
-            'email' => sprintf('synthetic%02d@example.invalid', $i),
-            'applicationFirebaseToken' => sprintf('synthetic-firebase-token-%02d', $i),
+            'phone' => encryptDeterministic($phone, $key),
+            'name' => encryptDeterministic(sprintf('Synthetic Recipient %02d', $i), $key),
+            'email' => encryptDeterministic($email, $key),
+            'applicationFirebaseToken' => encryptSensitive($token, $key),
             'isSubscribe' => $i % 5 !== 0,
             'isConfirmed' => $i % 3 !== 0,
             'isPhoneConfirmed' => $i % 4 !== 0,
-            'telegramChatId' => sprintf('-1000000000%02d', $i),
+            'telegramChatId' => encryptSensitive($chatId, $key),
             'createdAt' => at(-86400 + $i * 60),
             'updatedAt' => at(0),
             'isDeleted' => false,
         ], true);
         $recipients[] = [
             'id' => $id,
-            'phone' => sprintf('synthetic-7000000%04d', $i),
-            'email' => sprintf('synthetic%02d@example.invalid', $i),
-            'telegramChatId' => sprintf('-1000000000%02d', $i),
-            'applicationFirebaseToken' => sprintf('synthetic-firebase-token-%02d', $i),
+            'phone' => $phone,
+            'email' => $email,
+            'telegramChatId' => $chatId,
+            'applicationFirebaseToken' => $token,
         ];
     }
 
@@ -318,7 +353,7 @@ function seedScenarios(PDO $pdo, array $channels): array
     return $scenarios;
 }
 
-function seedMessages(PDO $pdo, array $recipients, array $scenarios, int $count): array
+function seedMessages(PDO $pdo, array $recipients, array $scenarios, int $count, string $key): array
 {
     $messages = [];
     for ($i = 1; $i <= $count; $i++) {
@@ -332,16 +367,16 @@ function seedMessages(PDO $pdo, array $recipients, array $scenarios, int $count)
             'eventId' => sprintf('synthetic.msg.%04d', $i),
             'expire' => $expired ? at(-3600) : at(7 * 86400),
             'mustBeSend' => $status >= 2 ? at(-3600) : at(3600),
-            'subject' => sprintf('Synthetic notification %03d', $i),
-            'recipientId' => $recipient['phone'],
-            'content' => sprintf('Synthetic message body %03d for local testing.', $i),
-            'shortContent' => sprintf('Synthetic #%03d', $i),
-            'htmlContent' => sprintf('<p>Synthetic message body %03d.</p>', $i),
+            'subject' => encryptDeterministic(sprintf('Synthetic notification %03d', $i), $key),
+            'recipientId' => encryptDeterministic($recipient['phone'], $key),
+            'content' => encryptSensitive(sprintf('Synthetic message body %03d for local testing.', $i), $key),
+            'shortContent' => encryptSensitive(sprintf('Synthetic #%03d', $i), $key),
+            'htmlContent' => encryptSensitive(sprintf('<p>Synthetic message body %03d.</p>', $i), $key),
             'status' => $status,
             'type' => $type,
             'channels' => json(['synthetic-email', 'synthetic-sms', 'synthetic-telegram']),
-            'tags' => json(['synthetic', 'demo']),
-            'metadata' => json(['seed' => 'synthetic', 'campaignId' => $i]),
+            'tags' => encryptSensitive(json(['synthetic', 'demo']), $key),
+            'metadata' => encryptSensitive(json(['seed' => 'synthetic', 'campaignId' => $i]), $key),
             'scenario_id' => $i % 4 === 0 ? null : $scenarios[$type]['uuid'],
             'createdAt' => at(-86400 + $i * 60),
             'updatedAt' => at(0),
@@ -362,7 +397,7 @@ function seedMessages(PDO $pdo, array $recipients, array $scenarios, int $count)
     return $messages;
 }
 
-function seedSendings(PDO $pdo, array $messages, array $recipients): array
+function seedSendings(PDO $pdo, array $messages, array $recipients, string $key): array
 {
     $sendings = [];
     foreach ($messages as $index => $message) {
@@ -388,9 +423,9 @@ function seedSendings(PDO $pdo, array $messages, array $recipients): array
                 'uuid' => $status >= 3 ? uuid4() : '',
                 'expire' => $message['expire'],
                 'mustBeSend' => $message['mustBeSend'],
-                'subject' => $message['subject'],
-                'content' => $message['content'],
-                'destination' => $destination,
+                'subject' => encryptDeterministic($message['subject'], $key),
+                'content' => encryptSensitive($message['content'], $key),
+                'destination' => encryptDeterministic($destination, $key),
                 'channel' => $channel,
                 'status' => $status,
                 'message' => $message['id'],
