@@ -90,12 +90,19 @@ final class DeliverSendings
                 continue;
             }
 
+            // A batch can run longer than the stale-claim window when a provider is
+            // slow. Renew the lease immediately before the provider call so another
+            // worker cannot reclaim the sending while this process is still using it.
+            if (! $this->renewClaim($sending)) {
+                continue;
+            }
+
             try {
                 $uuid = $this->providers->send($channel->sender, $config, $sending, $message);
                 $result = ['uuid' => $uuid, 'status' => Status::Sent->value, 'deliveryError' => null];
                 $this->breaker->success($sending->channel);
             } catch (DeliveryFailure $error) {
-                if ($error->retry) {
+                if ($error->retry || $error->providerFailure) {
                     $this->breaker->failure($sending->channel);
                 }
                 $retry = $error->retry && $sending->attempts < self::MAX_ATTEMPTS;
@@ -163,6 +170,17 @@ final class DeliverSendings
             SQL, [$now, $now, $now, $limit, $now, $now], false);
 
         return $rows;
+    }
+
+    private function renewClaim(object $sending): bool
+    {
+        return Resource::Sending->query()
+            ->where('id', data_get($sending, 'id'))
+            ->where('status', Status::Sending->value)
+            ->where('attempts', data_get($sending, 'attempts'))
+            ->where('message', $this->parentId($sending))
+            ->where('isDeleted', false)
+            ->update(['claimedAt' => now(), 'updatedAt' => now()]) > 0;
     }
 
     private function finishStale(int $limit): void

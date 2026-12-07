@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
 
@@ -23,7 +24,10 @@ final class SensitiveData
 
     public static function encrypt(?string $value): ?string
     {
-        if ($value === null || $value === '' || self::isEncrypted($value)) {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+        if (self::isValidCiphertext($value)) {
             return $value;
         }
 
@@ -32,7 +36,10 @@ final class SensitiveData
 
     public static function encryptDeterministic(?string $value): ?string
     {
-        if ($value === null || $value === '' || self::isEncrypted($value)) {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+        if (str_starts_with($value, self::DETERMINISTIC_PREFIX) && self::isValidCiphertext($value)) {
             return $value;
         }
 
@@ -61,7 +68,11 @@ final class SensitiveData
             return $value;
         }
         if (str_starts_with($value, self::RANDOM_PREFIX)) {
-            return Crypt::decryptString(substr($value, strlen(self::RANDOM_PREFIX)));
+            try {
+                return Crypt::decryptString(substr($value, strlen(self::RANDOM_PREFIX)));
+            } catch (DecryptException $error) {
+                throw new SensitiveDataException('sensitive_data_invalid_ciphertext', 0, $error);
+            }
         }
         if (! str_starts_with($value, self::DETERMINISTIC_PREFIX)) {
             return $value;
@@ -69,7 +80,7 @@ final class SensitiveData
 
         $raw = base64_decode(substr($value, strlen(self::DETERMINISTIC_PREFIX)), true);
         if ($raw === false || strlen($raw) < 29) {
-            throw new RuntimeException('sensitive_data_invalid_ciphertext');
+            throw new SensitiveDataException('sensitive_data_invalid_ciphertext');
         }
         $iv = substr($raw, 0, 12);
         $tag = substr($raw, 12, 16);
@@ -83,7 +94,7 @@ final class SensitiveData
             $tag,
         );
         if ($plaintext === false) {
-            throw new RuntimeException('sensitive_data_decryption_failed');
+            throw new SensitiveDataException('sensitive_data_decryption_failed');
         }
 
         return $plaintext;
@@ -93,6 +104,21 @@ final class SensitiveData
     {
         return str_starts_with($value, self::RANDOM_PREFIX)
             || str_starts_with($value, self::DETERMINISTIC_PREFIX);
+    }
+
+    private static function isValidCiphertext(string $value): bool
+    {
+        if (! self::isEncrypted($value)) {
+            return false;
+        }
+
+        try {
+            self::decrypt($value);
+
+            return true;
+        } catch (DecryptException|SensitiveDataException) {
+            return false;
+        }
     }
 
     /**

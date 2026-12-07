@@ -75,6 +75,29 @@ final class SensitiveDataTest extends TestCase
         SensitiveData::decrypt('encd:v1:not-base64');
     }
 
+    public function testPrefixShapedPlaintextIsEncryptedInsteadOfTrusted(): void
+    {
+        foreach (['enc:v1:not-a-ciphertext', 'encd:v1:not-base64'] as $plain) {
+            $encrypted = SensitiveData::encrypt($plain);
+
+            self::assertIsString($encrypted);
+            self::assertNotSame($plain, $encrypted);
+            self::assertTrue(SensitiveData::isEncrypted($encrypted));
+            self::assertSame($plain, SensitiveData::decrypt($encrypted));
+        }
+    }
+
+    public function testDeterministicEncryptionDoesNotTrustRandomPrefix(): void
+    {
+        $plain = 'enc:v1:not-a-ciphertext';
+        $encrypted = SensitiveData::encryptDeterministic($plain);
+
+        self::assertIsString($encrypted);
+        self::assertNotSame($plain, $encrypted);
+        self::assertStringStartsWith('encd:v1:', $encrypted);
+        self::assertSame($plain, SensitiveData::decrypt($encrypted));
+    }
+
     public function testRecipientAndMessageFieldsAreEncryptedAsAWhole(): void
     {
         $recipient = SensitiveData::encryptRecipientFields([

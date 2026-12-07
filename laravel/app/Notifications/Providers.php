@@ -20,11 +20,16 @@ use Throwable;
 
 final class Providers
 {
+    private const SMTP_IDLE_SECONDS = 30;
+
     /** @var \WeakMap<object, object> */
     private \WeakMap $plainMessages;
 
     /** @var array<string, EsmtpTransport> */
     private array $smtpTransports = [];
+
+    /** @var array<string, float> */
+    private array $smtpLastUsed = [];
 
     public function __construct(
         private readonly RabbitMq $rabbit,
@@ -115,12 +120,25 @@ final class Providers
             (string) ($config['password'] ?? ''),
         ]));
         $transport = $this->smtpTransports[$transportKey] ?? null;
+        if ($transport !== null
+            && microtime(true) - ($this->smtpLastUsed[$transportKey] ?? 0.0) > self::SMTP_IDLE_SECONDS) {
+            // Do not reuse a connection that may have been closed by the SMTP
+            // server while the worker was idle.
+            try {
+                $transport->stop();
+            } catch (Throwable) {
+                // The connection is already unusable and will be replaced.
+            }
+            unset($this->smtpTransports[$transportKey], $this->smtpLastUsed[$transportKey]);
+            $transport = null;
+        }
         if ($transport === null) {
             $addresses = $this->dns->addresses($host, $relays[$relay]);
             $transport = new EsmtpTransport(reset($addresses), $port, $implicitTls);
             $transport->setRequireTls(true);
-            // One transport can send many notifications while it stays healthy.
-            $transport->setPingThreshold(PHP_INT_MAX);
+            // Probe an idle connection before sending; the transport also
+            // reconnects automatically when NOOP detects a closed socket.
+            $transport->setPingThreshold(self::SMTP_IDLE_SECONDS);
             $stream = $transport->getStream();
             if ($stream instanceof SocketStream) {
                 $stream->setTimeout(10);
@@ -163,8 +181,9 @@ final class Providers
         $email->getHeaders()->addIdHeader('Message-ID', $id.'@homer.local');
         try {
             (new Mailer($transport))->send($email);
+            $this->smtpLastUsed[$transportKey] = microtime(true);
         } catch (Throwable $error) {
-            unset($this->smtpTransports[$transportKey]);
+            unset($this->smtpTransports[$transportKey], $this->smtpLastUsed[$transportKey]);
             try {
                 $transport->stop();
             } catch (Throwable) {
@@ -187,6 +206,7 @@ final class Providers
             }
         }
         $this->smtpTransports = [];
+        $this->smtpLastUsed = [];
         $this->rabbit->disconnectOutgoing();
     }
 
@@ -386,7 +406,7 @@ final class Providers
         try {
             $response = $request->send($method, (string) $uri, $options);
         } catch (ConnectionException) {
-            throw new DeliveryFailure('provider_outcome_unknown', uncertain: true);
+            throw new DeliveryFailure('provider_outcome_unknown', uncertain: true, providerFailure: true);
         }
 
         if ($response->status() === 429) {
@@ -397,7 +417,11 @@ final class Providers
             );
         }
         if (! $response->successful()) {
-            throw new DeliveryFailure('provider_http_'.$response->status(), uncertain: $response->serverError());
+            throw new DeliveryFailure(
+                'provider_http_'.$response->status(),
+                uncertain: $response->serverError(),
+                providerFailure: $response->serverError(),
+            );
         }
 
         return $response;

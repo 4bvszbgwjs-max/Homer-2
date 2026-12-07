@@ -21,10 +21,15 @@ final class RabbitMq
 {
     private const RETRY_DELAYS = [1, 2, 4];
 
+    private const OUTGOING_IDLE_SECONDS = 30;
+
     private const ATTEMPTS_HEADER = 'signal-intake-attempts';
 
     /** @var array<string, AbstractConnection> */
     private array $outgoingConnections = [];
+
+    /** @var array<string, float> */
+    private array $outgoingLastUsed = [];
 
     public function __construct(private readonly ProviderAmqpEndpoint $endpoint) {}
 
@@ -152,13 +157,24 @@ final class RabbitMq
 
     public function publish(string $url, string $exchange, string $routingKey, array $payload, string $id): void
     {
-        $connection = $this->outgoingConnections[$url] ??= $this->connect($url, outgoing: true);
+        $connection = $this->outgoingConnections[$url] ?? null;
+        if ($connection !== null
+            && microtime(true) - ($this->outgoingLastUsed[$url] ?? 0.0) > self::OUTGOING_IDLE_SECONDS) {
+            // The broker may have closed an idle pooled connection. Open a fresh
+            // one instead of publishing into a dead socket.
+            unset($this->outgoingConnections[$url], $this->outgoingLastUsed[$url]);
+            $this->close($connection);
+            $connection = null;
+        }
+        $connection ??= $this->outgoingConnections[$url] = $this->connect($url, outgoing: true);
+        $this->outgoingLastUsed[$url] = microtime(true);
         try {
             $this->publishConfirmed($connection, $exchange, $routingKey, new AMQPMessage(json_encode($payload, JSON_THROW_ON_ERROR), [
                 'content_type' => 'application/json',
                 'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
                 'message_id' => $id,
             ]));
+            $this->outgoingLastUsed[$url] = microtime(true);
         } catch (Throwable $error) {
             $this->disconnectOutgoing();
 
@@ -170,6 +186,7 @@ final class RabbitMq
     {
         $connections = $this->outgoingConnections;
         $this->outgoingConnections = [];
+        $this->outgoingLastUsed = [];
         foreach ($connections as $connection) {
             $this->close($connection);
         }
@@ -191,6 +208,7 @@ final class RabbitMq
                     $returned ? 'unroutable' : 'broker_not_confirmed',
                     retry: $returned,
                     uncertain: ! $returned,
+                    providerFailure: true,
                 );
             }
         } finally {

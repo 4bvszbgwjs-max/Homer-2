@@ -128,6 +128,9 @@ $consumer = $read('app/Notifications/RabbitMq.php');
 check('consumer reconnects with backoff', str_contains($consumer, 'RabbitMQ consumer reconnecting'));
 check('consumer keeps a single-run path', str_contains($consumer, 'private function consumeOnce('));
 check('consumer reconnects only on broker failures', str_contains($consumer, 'AMQPExceptionInterface|DeliveryFailure'));
+check('outgoing broker connections expire when idle', str_contains($consumer, 'OUTGOING_IDLE_SECONDS'));
+check('stale SMTP connections are recycled', str_contains($providers, 'SMTP_IDLE_SECONDS'));
+check('HTTP 5xx is marked as a provider failure', str_contains($providers, 'providerFailure: $response->serverError()'));
 
 $console = $read('routes/console.php');
 check('log retention command exists', str_contains($console, 'homer:prune-logs'));
@@ -155,9 +158,17 @@ check('missing scenario is reported', str_contains($prepare, "'scenario_missing'
 check('prepare explains empty preparation', str_contains($prepare, 'missingReason'));
 check('prepare tolerates legacy rules', str_contains($prepare, "\$rule['isActive'] ?? false"));
 check('prepare quarantines invalid scenario JSON', str_contains($prepare, 'catch (JsonException)'));
+check('prepare resolves the scenario before consent', strpos($prepare, '$scenario = $explicitScenario') !== false
+    && strpos($prepare, '$scenario = $explicitScenario') < strpos($prepare, '$consentType ='));
+check('prepare loads message content in bounded chunks', str_contains($prepare, 'MESSAGE_CHUNK')
+    && str_contains($prepare, 'array_chunk($activeIds'));
+check('prepare quarantines encrypted payload failures', str_contains($prepare, "'encrypted_payload'"));
 
 $deliverySource = $read('app/Notifications/DeliverSendings.php');
 check('delivery reuses the outer transaction', str_contains($deliverySource, 'DB::connection()->transactionLevel()'));
+check('delivery renews active claims', str_contains($deliverySource, 'private function renewClaim')
+    && str_contains($deliverySource, 'renewClaim($sending)'));
+check('delivery counts provider failures against the breaker', str_contains($deliverySource, '$error->providerFailure'));
 check('list filters are bounded', str_contains($read('app/Http/NotificationController.php'), "'string|max:200'"));
 check('API pagination avoids an unconditional count', str_contains($read('app/Http/NotificationController.php'), 'simplePaginate')
     && str_contains($read('app/Http/NotificationController.php'), "'with_total'"));

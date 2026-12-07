@@ -13,6 +13,7 @@ final class DeliveryFailure extends RuntimeException
         public readonly bool $retry = false,
         public readonly bool $uncertain = false,
         public readonly ?int $retryAfter = null,
+        public readonly bool $providerFailure = false,
     )
     {
         parent::__construct($reason);

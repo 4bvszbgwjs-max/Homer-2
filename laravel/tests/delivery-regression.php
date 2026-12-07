@@ -721,6 +721,28 @@ $cases = [
             throw new RuntimeException('Consent policy did not separate promotional recipients.');
         }
     },
+    'explicit promotional scenario still requires consent' => function () use ($app, $request, $createChannel): void {
+        $channel = $createChannel();
+        $scenario = $request('POST', 'scenario', [
+            'messageType' => 2,
+            'channelsFirstOf' => [['channel' => $channel, 'isActive' => true]],
+        ], 201)['data'];
+        $phone = Str::random(16);
+        $request('POST', 'recipient', ['phone' => $phone, 'isSubscribe' => false], 201);
+        $message = $request('POST', 'message', [
+            'recipientId' => $phone,
+            'scenario_id' => $scenario['uuid'],
+        ], 200)['data'][0];
+
+        $app->make(PrepareSendings::class)->batch(100);
+
+        if ((int) DB::table('messages')->where('id', $message['id'])->value('status') !== 4
+            || DB::table('sendings')->where('message', $message['id'])->exists()
+            || ! DB::table('eventlog')->where('tracing', 'message_id='.$message['id'])
+                ->where('event', 'consent_missing')->exists()) {
+            throw new RuntimeException('An explicit promotional scenario bypassed consent.');
+        }
+    },
     'database rejects invalid sending statuses' => function () use ($createChannel): void {
         $channel = $createChannel();
         try {
