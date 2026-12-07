@@ -11,6 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         $this->resizeColumns();
+        $this->convertJsonColumnsToText();
         $this->encryptRecipients();
         $this->encryptMessages();
         $this->encryptSendings();
@@ -21,6 +22,7 @@ return new class extends Migration
         $this->decryptRecipients();
         $this->decryptMessages();
         $this->decryptSendings();
+        $this->restoreJsonColumns();
         $this->shrinkColumns();
     }
 
@@ -62,6 +64,26 @@ return new class extends Migration
             $table->string('subject', 200)->default('')->change();
             $table->string('destination', 200)->default('')->change();
         });
+    }
+
+    private function convertJsonColumnsToText(): void
+    {
+        DB::statement('ALTER TABLE messages ALTER COLUMN metadata DROP DEFAULT');
+        DB::statement('ALTER TABLE messages ALTER COLUMN tags DROP DEFAULT');
+        DB::statement('ALTER TABLE messages ALTER COLUMN metadata TYPE text USING metadata::text');
+        DB::statement('ALTER TABLE messages ALTER COLUMN tags TYPE text USING tags::text');
+        DB::statement("ALTER TABLE messages ALTER COLUMN metadata SET DEFAULT '{}'");
+        DB::statement("ALTER TABLE messages ALTER COLUMN tags SET DEFAULT '[]'");
+    }
+
+    private function restoreJsonColumns(): void
+    {
+        DB::statement('ALTER TABLE messages ALTER COLUMN metadata DROP DEFAULT');
+        DB::statement('ALTER TABLE messages ALTER COLUMN tags DROP DEFAULT');
+        DB::statement('ALTER TABLE messages ALTER COLUMN metadata TYPE jsonb USING metadata::jsonb');
+        DB::statement('ALTER TABLE messages ALTER COLUMN tags TYPE jsonb USING tags::jsonb');
+        DB::statement("ALTER TABLE messages ALTER COLUMN metadata SET DEFAULT '{}'::jsonb");
+        DB::statement("ALTER TABLE messages ALTER COLUMN tags SET DEFAULT '[]'::jsonb");
     }
 
     private function encryptRecipients(): void

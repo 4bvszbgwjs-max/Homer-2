@@ -148,7 +148,7 @@ $cases = [
             throw new RuntimeException('An invalid UUID did not roll back earlier inserts.');
         }
     },
-    'Telegram routing uses a chat ID and event log includes level' => function () use ($app, $request, $createChannel): void {
+    'Telegram routing uses a chat ID and event log includes level' => function () use ($app, $request, $createChannel, $plain): void {
         $telegram = $createChannel('telegram');
         $request('POST', 'recipient', ['phone' => 'test-telegram-phone'], 201);
         $first = $request('POST', 'message', ['recipientId' => 'test-telegram-phone', 'channels' => [$telegram]], 200)['data'][0];
@@ -170,7 +170,7 @@ $cases = [
             throw new RuntimeException('The filtered event log omitted its level.');
         }
     },
-    'channel and recipient credentials' => function () use ($request): void {
+    'channel and recipient credentials' => function () use ($request, $plain): void {
         $channel = 'review-'.Str::lower(Str::random(10));
         $createdChannel = $request('POST', 'channel', [
             'code' => $channel, 'name' => 'Regression test', 'sender' => 'smsIdgtl',
@@ -210,7 +210,7 @@ $cases = [
             throw new RuntimeException('An explicit clear did not remove the Firebase token.');
         }
     },
-    'bulk recipients preserve sparse fields and request order' => function () use ($request): void {
+    'bulk recipients preserve sparse fields and request order' => function () use ($request, $plain, $cipher): void {
         $existing = $request('POST', 'recipient', [
             'phone' => 'batch-existing', 'name' => 'Retain', 'email' => 'old@example.invalid',
             'isConfirmed' => true, 'applicationFirebaseToken' => 'synthetic-push-token',
@@ -611,7 +611,7 @@ $cases = [
             throw new RuntimeException('The worker ignored direct channels on a message without a scenario.');
         }
     },
-    'first available channel requires a destination' => function () use ($app, $request, $createChannel): void {
+    'first available channel requires a destination' => function () use ($app, $request, $createChannel, $plain): void {
         $email = $createChannel('builtinEmail');
         $sms = $createChannel();
         $phone = Str::random(16);
@@ -641,7 +641,7 @@ $cases = [
             }
         }
     },
-    'batch preparation update count and routing' => function () use ($app, $request, $createChannel): void {
+    'batch preparation update count and routing' => function () use ($app, $request, $createChannel, $cipher): void {
         $channel = $createChannel();
         $phone = Str::random(16);
         $request('POST', 'recipient', ['phone' => $phone], 201);
@@ -675,7 +675,7 @@ $cases = [
             throw new RuntimeException('Prepared sendings did not receive unique idempotency keys.');
         }
     },
-    'preparation honors a sendings ceiling' => function () use ($app, $request, $createChannel): void {
+    'preparation honors a sendings ceiling' => function () use ($app, $request, $createChannel, $cipher): void {
         $channel = $createChannel();
         $phone = Str::random(16);
         $request('POST', 'recipient', ['phone' => $phone], 201);

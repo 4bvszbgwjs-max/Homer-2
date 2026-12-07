@@ -193,7 +193,7 @@ final class Providers
         }
         $this->http($config, (string) $url, $metadata, 'get', [
             'apikey' => $apiKey,
-            'email' => ProviderDestination::email((string) $sending->destination),
+            'email' => ProviderDestination::token((string) $sending->destination),
         ]);
 
         return $fallback;
