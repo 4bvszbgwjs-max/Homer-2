@@ -12,8 +12,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('homer:prepare {--limit=100}', function (PrepareSendings $prepare): int {
-    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+Artisan::command('homer:prepare {--limit=}', function (PrepareSendings $prepare): int {
+    $limit = $this->option('limit');
+    $limit = $limit === null
+        ? (int) config('homer.prepare_batch', 1000)
+        : filter_var($limit, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
     if ($limit === false) {
         $this->error('The batch limit must be between 1 and 1000.');
 
@@ -24,6 +27,25 @@ Artisan::command('homer:prepare {--limit=100}', function (PrepareSendings $prepa
 
     return 0;
 })->purpose('Prepare sendings for a batch of new messages');
+
+Artisan::command('homer:prepare-worker {--limit=} {--pause=1}', function (PrepareSendings $prepare): int {
+    $limit = $this->option('limit');
+    $limit = $limit === null
+        ? (int) config('homer.prepare_batch', 1000)
+        : filter_var($limit, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+    $pause = filter_var($this->option('pause'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 60]]);
+    if ($limit === false || $pause === false) {
+        $this->error('The batch limit must be between 1 and 1000 and the pause between 1 and 60 seconds.');
+
+        return 1;
+    }
+
+    while (true) {
+        if ($prepare->batch($limit) === 0) {
+            sleep($pause);
+        }
+    }
+})->purpose('Continuously prepare new messages (one worker per replica)');
 
 Artisan::command('homer:exports {--limit=5}', function (ExportJobs $exports): int {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);

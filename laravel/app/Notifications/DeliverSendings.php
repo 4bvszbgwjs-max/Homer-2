@@ -27,6 +27,8 @@ final class DeliverSendings
     {
         $this->finishStale($limit);
         $handled = 0;
+        /** @var list<array{0: object, 1: array<string, mixed>}> $results */
+        $results = [];
         // A delivery batch usually touches a handful of channels and messages.
         // Keep them in-process so a 100-row batch does not issue 200 extra queries.
         $channels = [];
@@ -46,15 +48,15 @@ final class DeliverSendings
                     $channels[$channelKey] = Resource::Channel->query()
                         ->where('code', $channelKey)->where('isDeleted', false)->first();
                 }
-                $channel = $channels[$channelKey];
+            $channel = $channels[$channelKey];
             if ($channel === null) {
-                $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_disabled']);
+                $results[] = [$sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_disabled']];
                 continue;
             }
 
             $configKey = (string) $channel->code;
             if (isset($invalidChannelConfigs[$configKey])) {
-                $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']);
+                $results[] = [$sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']];
                 continue;
             }
             if (! array_key_exists($configKey, $channelConfigs)) {
@@ -62,28 +64,29 @@ final class DeliverSendings
                     $channelConfigs[$configKey] = json_decode(Crypt::decryptString($channel->config), true, flags: JSON_THROW_ON_ERROR);
                 } catch (Throwable) {
                     $invalidChannelConfigs[$configKey] = true;
-                    $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']);
+                    $results[] = [$sending, ['status' => Status::Unsent->value, 'deliveryError' => 'channel_configuration_invalid']];
                     continue;
                 }
             }
             $config = $channelConfigs[$configKey];
-            $messageKey = $sending->message === null ? 'null' : (string) $sending->message;
+            $parentId = $this->parentId($sending);
+            $messageKey = $parentId === null ? 'null' : (string) $parentId;
             if (! array_key_exists($messageKey, $messages)) {
-                $messages[$messageKey] = Resource::Message->query()->where('id', $sending->message)->first();
+                $messages[$messageKey] = Resource::Message->query()->where('id', $parentId)->first();
             }
             $message = $messages[$messageKey];
             if ($message?->isDeleted) {
-                $this->finish($sending, ['status' => Status::Unsent->value, 'deliveryError' => 'message_deleted']);
+                $results[] = [$sending, ['status' => Status::Unsent->value, 'deliveryError' => 'message_deleted']];
                 continue;
             }
 
             if ($this->breaker->isOpen($sending->channel)) {
-                $this->finish($sending, [
+                $results[] = [$sending, [
                     'status' => Status::Ready->value,
                     'retryAt' => $this->breaker->retryAt($sending->channel) ?? now()->addMinute(),
                     'deliveryError' => 'provider_circuit_open',
                     'attempts' => max(0, $sending->attempts - 1),
-                ]);
+                ]];
                 continue;
             }
 
@@ -109,9 +112,11 @@ final class DeliverSendings
                 $result = ['status' => Status::Undelivered->value, 'deliveryError' => 'delivery_outcome_unknown'];
             }
 
-                $this->finish($sending, $result);
+                $results[] = [$sending, $result];
             }
         }
+
+        $this->finishMany($results);
 
         return $handled;
     }
@@ -181,31 +186,73 @@ final class DeliverSendings
 
     private function finish(object $sending, array $changes, bool $stale = false): void
     {
-        $persist = function () use ($sending, $changes, $stale): void {
-            // Serialize aggregate updates for all sendings belonging to one message.
-            $parentId = $sending->message === null
-                ? null
-                : Resource::Message->query()->where('id', $sending->message)->lockForUpdate()->value('id');
-            $expired = $changes['status'] === Status::Expired->value;
-            $query = Resource::Sending->query()->where('id', $sending->id)->where('attempts', $sending->attempts)
-                ->where('message', $sending->message)->where('isDeleted', false)
-                ->whereIn('status', $expired ? [Status::New->value, Status::Ready->value] : [Status::Sending->value]);
-            if ($stale) {
-                $query->where($expired ? 'expire' : 'claimedAt', $expired ? $sending->expire : $sending->claimedAt)
-                    ->where('updatedAt', $sending->updatedAt);
+        $this->finishMany([[$sending, $changes, $stale]]);
+    }
+
+    /**
+     * Settle a claimed delivery batch with one parent lock and one aggregate
+     * refresh instead of repeating both for every sending.
+     *
+     * @param list<array{0: object, 1: array<string, mixed>, 2?: bool}> $results
+     */
+    private function finishMany(array $results): void
+    {
+        if ($results === []) {
+            return;
+        }
+
+        $persist = function () use ($results): void {
+            $parentIds = [];
+            foreach ($results as [$sending]) {
+                $parentId = $this->parentId($sending);
+                if ($parentId !== null) {
+                    $parentIds[] = $parentId;
+                }
             }
-            $updated = $query->update([...$changes, 'claimedAt' => null, 'updatedAt' => now()]);
-            if ($updated && $parentId !== null) {
-                self::refreshMessages([$parentId]);
+            $parentIds = array_values(array_unique($parentIds));
+            sort($parentIds);
+            if ($parentIds !== []) {
+                // Keep the same parent-before-sending lock order as callbacks and deletion.
+                Resource::Message->query()->whereIntegerInRaw('id', $parentIds)
+                    ->orderBy('id')->lockForUpdate()->pluck('id');
             }
-            if ($updated && filled($changes['deliveryError'] ?? null)) {
-                Resource::EventLog->query()->insert([
-                    'initiator' => 'homer:deliver',
-                    'timestamp' => now(),
-                    'level' => $changes['status'] === Status::Ready->value ? 30 : 40,
-                    'event' => $changes['deliveryError'],
-                    'tracing' => 'sending_id='.$sending->id,
-                ]);
+
+            $updatedParents = [];
+            $events = [];
+            $now = now();
+            foreach ($results as $result) {
+                [$sending, $changes] = $result;
+                $stale = $result[2] ?? false;
+                $parentId = $this->parentId($sending);
+                $expired = $changes['status'] === Status::Expired->value;
+                $query = Resource::Sending->query()->where('id', $sending->id)->where('attempts', $sending->attempts)
+                    ->where('message', $parentId)->where('isDeleted', false)
+                    ->whereIn('status', $expired ? [Status::New->value, Status::Ready->value] : [Status::Sending->value]);
+                if ($stale) {
+                    $query->where($expired ? 'expire' : 'claimedAt', $expired ? $sending->expire : $sending->claimedAt)
+                        ->where('updatedAt', $sending->updatedAt);
+                }
+                $updated = $query->update([...$changes, 'claimedAt' => null, 'updatedAt' => $now]);
+                if (! $updated) {
+                    continue;
+                }
+                if ($parentId !== null) {
+                    $updatedParents[$parentId] = true;
+                }
+                if (filled($changes['deliveryError'] ?? null)) {
+                    $events[] = [
+                        'initiator' => 'homer:deliver',
+                        'timestamp' => $now,
+                        'level' => $changes['status'] === Status::Ready->value ? 30 : 40,
+                        'event' => $changes['deliveryError'],
+                        'tracing' => 'sending_id='.$sending->id,
+                    ];
+                }
+            }
+
+            self::refreshMessages(array_keys($updatedParents));
+            if ($events !== []) {
+                Resource::EventLog->query()->insert($events);
             }
         };
 
@@ -216,6 +263,13 @@ final class DeliverSendings
         }
 
         DB::transaction($persist, 3);
+    }
+
+    private function parentId(object $sending): ?int
+    {
+        $value = data_get($sending, 'message');
+
+        return $value === null ? null : (int) $value;
     }
 
     public static function refreshMessages(array $ids): void

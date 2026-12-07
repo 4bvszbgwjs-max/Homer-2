@@ -60,6 +60,7 @@ return [
         explode(',', (string) env('HOMER_AMQP_INTERNAL_HOSTS', 'localhost,127.0.0.1,::1')),
     ))),
     'deliver_batch' => max(1, min(1000, (int) env('HOMER_DELIVER_BATCH', 100))),
+    'prepare_batch' => max(1, min(1000, (int) env('HOMER_PREPARE_BATCH', 1000))),
     'consumer_prefetch' => max(1, min(500, (int) env('HOMER_CONSUMER_PREFETCH', 50))),
     'prepare_sendings_limit' => max(1, (int) env('HOMER_PREPARE_SENDINGS_LIMIT', 5000)),
     'provider_breaker_threshold' => max(1, (int) env('HOMER_PROVIDER_BREAKER_THRESHOLD', 5)),

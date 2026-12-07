@@ -19,16 +19,23 @@ use Symfony\Component\Mime\Email;
 
 final class Providers
 {
+    /** @var \WeakMap<object, object> */
+    private \WeakMap $plainMessages;
+
     public function __construct(
         private readonly RabbitMq $rabbit,
         private readonly ProviderHttpEndpoint $endpoint,
         private readonly ProviderDns $dns,
-    ) {}
+    ) {
+        $this->plainMessages = new \WeakMap;
+    }
 
     public function send(string $sender, array $config, object $sending, ?object $message): string
     {
         $sending = SensitiveData::decryptSending(clone $sending);
-        $message = $message === null ? null : SensitiveData::decryptMessage(clone $message);
+        $message = $message === null
+            ? null
+            : ($this->plainMessages[$message] ??= SensitiveData::decryptMessage(clone $message));
         $sendingFields = get_object_vars($sending);
         $sendingFields['subject'] = ProviderDestination::subject((string) ($sendingFields['subject'] ?? ''));
         $sending = (object) $sendingFields;

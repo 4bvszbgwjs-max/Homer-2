@@ -313,12 +313,6 @@ parameters:
 			path: app/Notifications/DeliverSendings.php
 
 		-
-			message: '#^Access to an undefined property object\:\:\$message\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Notifications/DeliverSendings.php
-
-		-
 			message: '#^Access to an undefined property object\:\:\$updatedAt\.$#'
 			identifier: property.notFound
 			count: 1
