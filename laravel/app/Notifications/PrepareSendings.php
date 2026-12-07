@@ -168,7 +168,7 @@ final class PrepareSendings
                     if ($destination === null) {
                         continue;
                     }
-                    $sendings[] = [
+                    $sendings[] = SensitiveData::encryptSendingFields([
                         'uuid' => '',
                         'idempotencyKey' => (string) Str::uuid(),
                         'message' => $message->id,
@@ -181,7 +181,7 @@ final class PrepareSendings
                         'status' => Status::New->value,
                         'createdAt' => $now,
                         'updatedAt' => $now,
-                    ];
+                    ]);
                     $created++;
                     if (count($sendings) === 500) {
                         Resource::Sending->query()->insert($sendings);

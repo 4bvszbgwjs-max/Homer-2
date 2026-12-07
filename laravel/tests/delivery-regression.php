@@ -903,6 +903,8 @@ $cases = [
         DB::table('sendings')->where('id', $sending['id'])->update(['status' => 3]);
         $previousCacheSeconds = config('homer.metrics_cache_seconds');
         config(['homer.metrics_cache_seconds' => 10]);
+        // The scheduler may have written a snapshot before this transaction.
+        DB::table('metrics_snapshots')->delete();
         Cache::forget('homer:metrics:v1');
         $response = $scrape();
         $body = $response->getContent();
