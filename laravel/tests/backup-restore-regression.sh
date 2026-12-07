@@ -35,13 +35,14 @@ SQL
 docker run --rm --entrypoint sh --network "$network" -v "$workdir:/backups" \
     -e PGHOST="$postgres" -e PGPORT=5432 -e PGDATABASE=homer -e PGUSER=homer \
     -e PGPASSWORD=smoke-password -e BACKUP_DIR=/backups \
+    -e BACKUP_ENCRYPTION_KEY=smoke-backup-key \
     "$image" /usr/local/bin/backup-postgres.sh >/dev/null
 
 docker run --rm --entrypoint sh -v "$workdir:/backups" \
     -e BACKUP_DIR=/backups -e BACKUP_INTERVAL_SECONDS=86400 \
     "$image" /usr/local/bin/backup-health.sh
 
-dump="$(find "$workdir" -maxdepth 1 -name 'homer-*.dump' -type f | head -1)"
+dump="$(find "$workdir" -maxdepth 1 -name 'homer-*.dump.enc' -type f | head -1)"
 test -n "$dump"
 
 docker exec -i "$postgres" psql -U homer -d homer -v ON_ERROR_STOP=1 -c 'DROP TABLE restore_probe;' >/dev/null
@@ -49,6 +50,7 @@ docker exec -i "$postgres" psql -U homer -d homer -v ON_ERROR_STOP=1 -c 'DROP TA
 docker run --rm --entrypoint sh --network "$network" -v "$workdir:/backups" \
     -e PGHOST="$postgres" -e PGPORT=5432 -e PGDATABASE=homer -e PGUSER=homer \
     -e PGPASSWORD=smoke-password -e RESTORE_CONFIRM=yes \
+    -e BACKUP_ENCRYPTION_KEY=smoke-backup-key \
     "$image" /usr/local/bin/restore-postgres.sh "/backups/$(basename "$dump")" >/dev/null
 
 value="$(docker exec -i "$postgres" psql -U homer -d homer -Atc 'SELECT value FROM restore_probe;')"
